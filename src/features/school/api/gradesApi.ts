@@ -149,6 +149,7 @@ export const gradesApi = baseApi.injectEndpoints({
 export const {
   useGetDashboardGradeTypesListQuery,
   useGetGradeCardQuery,
+  useLazyGetGradeCardQuery,
   useGetGradesByCourseQuery,
   useGetGradeByCourseQuery,
   useGetGradeByCourseCandidatesQuery,

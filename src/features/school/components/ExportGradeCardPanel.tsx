@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Printer, Search } from "lucide-react";
 import { FilterSelect } from "@/components/dashboard/FilterSelect";
 import { TableLoadingRow } from "@/components/dashboard/TableLoading";
 import { TablePagination } from "@/components/dashboard/TablePagination";
@@ -29,6 +29,23 @@ function buildOpenGradeHref(item: {
     sectionId: String(item.sectionId),
   });
   return `/export-grade-card/open?${params.toString()}`;
+}
+
+function buildPrintAllHref({
+  yearId,
+  classId,
+  sectionId,
+}: {
+  yearId: number;
+  classId: number;
+  sectionId: number;
+}) {
+  const params = new URLSearchParams({
+    yearId: String(yearId),
+    classId: String(classId),
+    sectionId: String(sectionId),
+  });
+  return `/export-grade-card/print-all?${params.toString()}`;
 }
 
 export function ExportGradeCardPanel() {
@@ -89,6 +106,16 @@ export function ExportGradeCardPanel() {
   const items = data?.items ?? [];
   const pagination = data?.pagination;
   const totalPages = pagination?.totalPages ?? 0;
+  const studentCount = pagination?.total ?? 0;
+  const draftMatchesApplied =
+    draftClassId === appliedClassId && draftSectionId === appliedSectionId;
+  const canPrintAll =
+    canLoadStudents &&
+    draftMatchesApplied &&
+    !isLoading &&
+    !isFetching &&
+    !error &&
+    studentCount > 0;
 
   useEffect(() => {
     if (!draftClassId || !sectionsReady) {
@@ -167,22 +194,52 @@ export function ExportGradeCardPanel() {
               disabled={draftClassId <= 0 || !yearId}
             />
           </div>
-          <button
-            type="button"
-            onClick={applyFilters}
-            disabled={
-              !yearId || draftClassId <= 0 || draftSectionId <= 0
-            }
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Search aria-hidden className="h-4 w-4" />
-            Search
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={applyFilters}
+              disabled={
+                !yearId || draftClassId <= 0 || draftSectionId <= 0
+              }
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Search aria-hidden className="h-4 w-4" />
+              Search
+            </button>
+            {canPrintAll && yearId ? (
+              <Link
+                href={buildPrintAllHref({
+                  yearId,
+                  classId: appliedClassId,
+                  sectionId: appliedSectionId,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-primary-soft"
+              >
+                <Printer aria-hidden className="h-4 w-4" />
+                Print All Grade Cards
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Search for students before printing"
+                className="inline-flex h-11 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-primary bg-white px-4 text-sm font-medium text-primary opacity-50"
+              >
+                <Printer aria-hidden className="h-4 w-4" />
+                Print All Grade Cards
+              </button>
+            )}
+          </div>
         </div>
         {selectedSection ? (
           <p className="mt-3 text-sm text-muted">
             {selectedSection.className} · {selectedSection.sectionTitle} ·{" "}
             {selectedSection.yearTitle}
+            {canLoadStudents && draftMatchesApplied && pagination
+              ? ` · ${studentCount} ${studentCount === 1 ? "student" : "students"}`
+              : ""}
           </p>
         ) : null}
       </div>
