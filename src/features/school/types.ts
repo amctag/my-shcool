@@ -1109,6 +1109,7 @@ export type DashboardGradeCardCell = {
 };
 
 export type DashboardGradeCardResponse = {
+  gradesAvailable?: boolean;
   student: {
     registrationId: number;
     studentId: number;

@@ -12,6 +12,7 @@ export type DashboardSchoolSettings = {
   attendanceMode: AttendanceMode;
   teachersCanPublishAgenda: boolean;
   teachersCanPublishGrades: boolean;
+  gradesVisibleToParentsAndStudents: boolean;
 };
 
 export const schoolSettingsApi = baseApi.injectEndpoints({
@@ -29,6 +30,7 @@ export const schoolSettingsApi = baseApi.injectEndpoints({
           | "attendanceMode"
           | "teachersCanPublishAgenda"
           | "teachersCanPublishGrades"
+          | "gradesVisibleToParentsAndStudents"
           | "name" | "logo" | "phone" | "address"
         >
       >

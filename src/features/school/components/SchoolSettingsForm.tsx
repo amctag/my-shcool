@@ -110,6 +110,13 @@ export function SchoolSettingsForm() {
     }
   }
 
+  function toggleGradeVisibility() {
+    if (!data) return;
+    const next = !data.gradesVisibleToParentsAndStudents;
+    if (!next && !window.confirm("Disabling grade visibility will hide all grades from parents and students of this school. Teachers and administrators can continue entering and managing grades normally. No grade records will be deleted.")) return;
+    void patch({ gradesVisibleToParentsAndStudents: next });
+  }
+
   function selectAttendanceMode(mode: AttendanceMode) {
     if (!data || data.attendanceMode === mode) {
       return;
@@ -189,6 +196,23 @@ export function SchoolSettingsForm() {
           {data.teachersSeeAllClassCourses
             ? "Teachers can see all courses in a class"
             : "Teachers only see their own courses"}
+        </p>
+      </article>
+      <article className="rounded-2xl border border-border bg-white p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xl">
+            <h2 className="text-lg font-semibold text-foreground">Grades visibility</h2>
+            <p className="mt-1 text-sm text-muted">When enabled, parents and students can view published grades only. Disabling this hides all grade values, cards, averages, and results from external users while preserving internal grade management.</p>
+          </div>
+          <SettingSwitch
+            enabled={data.gradesVisibleToParentsAndStudents}
+            disabled={updateState.isLoading}
+            label="Allow parents and students to view grades"
+            onToggle={toggleGradeVisibility}
+          />
+        </div>
+        <p className="mt-4 text-sm font-medium text-foreground">
+          {data.gradesVisibleToParentsAndStudents ? "Parents and students can view published grades" : "Grades are hidden from parents and students"}
         </p>
       </article>
       <article className="rounded-2xl border border-border bg-white p-6">

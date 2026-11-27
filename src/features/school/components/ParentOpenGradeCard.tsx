@@ -159,6 +159,20 @@ export function ParentOpenGradeCard({
     );
   }
 
+  if (data.gradesAvailable === false) {
+    const language = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "en";
+    const message = language.startsWith("ar")
+      ? "العلامات غير متاحة حاليًا. يرجى مراجعة الصفحة لاحقًا."
+      : language.startsWith("fr")
+        ? "Les notes ne sont pas disponibles actuellement. Veuillez réessayer ultérieurement."
+        : "Grades are currently unavailable. Please check again later.";
+    return (
+      <div className="grade-card-page grade-card-page--parent-app">
+        <p className="grade-card-message" role="status">{message}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="grade-card-page grade-card-page--parent-app">
       <div className="grade-card-toolbar">
