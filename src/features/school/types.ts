@@ -490,6 +490,10 @@ export type DashboardClassCourse = {
   numberOfHours: number | null;
   status: boolean;
   position: number;
+  parentClassCourseId: number | null;
+  parentCourseTitle: string | null;
+  childCoefficientTotal: number;
+  remainingCoefficient: number;
 };
 
 export type DashboardClassCoursesQuery = {
@@ -517,6 +521,7 @@ export type SaveClassCourseBody = {
   numberOfHours?: number | null;
   status?: boolean;
   position?: number;
+  parentClassCourseId?: number | null;
 };
 
 export type TeachesSortBy =
@@ -1110,6 +1115,7 @@ export type DashboardGradeCardCell = {
 
 export type DashboardGradeCardResponse = {
   gradesAvailable?: boolean;
+  conflictWarnings?: string[];
   student: {
     registrationId: number;
     studentId: number;
@@ -1134,6 +1140,9 @@ export type DashboardGradeCardResponse = {
     classCourseId: number;
     courseId: number;
     courseTitle: string;
+    parentClassCourseId: number | null;
+    componentsIncomplete?: boolean;
+    componentAllocationIncomplete?: boolean;
     coefficient: number;
     marksSum: number | null;
     scaledAverage: number | null;
@@ -1209,6 +1218,18 @@ export type DashboardGradeByCourseStudent = {
   studentName: string;
   grade: number | null;
   comment: string | null;
+  /** Parent sheets only; null otherwise. Saved 0 counts as graded. */
+  missingComponentCount?: number | null;
+  hasHierarchyConflict?: boolean;
+};
+
+export type DashboardGradeHierarchyContext = {
+  classCourseId: number | null;
+  parentClassCourseId: number | null;
+  isParent: boolean;
+  componentCount: number;
+  studentsWithMissingComponents: number;
+  conflictWarnings: string[];
 };
 
 export type DashboardGradeByCourseCandidates = {
@@ -1216,6 +1237,7 @@ export type DashboardGradeByCourseCandidates = {
   maxGrade: number;
   publishDate: string | null;
   students: DashboardGradeByCourseStudent[];
+  hierarchy?: DashboardGradeHierarchyContext;
 };
 
 export type DashboardGradeByCourseDetail = {

@@ -10,9 +10,15 @@ import {
   useGetClassCourseQuery,
   useGetCoursesQuery,
   useUpdateClassCourseMutation,
+  useGetClassCoursesQuery,
 } from "@/features/school/api/coursesApi";
 import { useSchoolYearFilter } from "@/features/school/useSchoolYearFilter";
 import { useAppSelector } from "@/store/hooks";
+import {
+  buildParentOptions,
+  formatCoefficient,
+  type ParentCourseOption,
+} from "@/features/school/classCourseHierarchy";
 import type { SaveClassCourseBody } from "@/features/school/types";
 
 const inputClass =
@@ -26,6 +32,7 @@ type FormState = {
   coefficient: string;
   status: string;
   position: string;
+  parentClassCourseId: string;
 };
 
 function emptyForm(): FormState {
@@ -37,6 +44,7 @@ function emptyForm(): FormState {
     coefficient: "1",
     status: "1",
     position: "",
+    parentClassCourseId: "",
   };
 }
 
@@ -98,6 +106,42 @@ export function ClassCourseForm({
       ),
     [courses, form.courseId],
   );
+  const parentQuery = useGetClassCoursesQuery(
+    {
+      page: 1,
+      limit: 100,
+      classId: Number(form.classId) || undefined,
+      yearId: Number(form.yearId) || undefined,
+    },
+    { skip: !authReady || !form.classId || !form.yearId },
+  );
+  const currentCoefficient = Math.max(0, Number(form.coefficient) || 0);
+  const currentParentId =
+    form.parentClassCourseId === "" ? null : Number(form.parentClassCourseId);
+  const parentOptions = useMemo(
+    () =>
+      buildParentOptions(parentQuery.data?.items ?? [], {
+        id: classCourseId,
+        coefficient: currentCoefficient,
+        parentClassCourseId: currentParentId,
+        childCoefficientTotal: item?.childCoefficientTotal ?? 0,
+        savedParentClassCourseId: item ? item.parentClassCourseId : null,
+        savedCoefficient: item ? Number(item.coefficient) : 0,
+      }),
+    [
+      parentQuery.data?.items,
+      classCourseId,
+      currentCoefficient,
+      currentParentId,
+      item,
+    ],
+  );
+  const selectedParent: ParentCourseOption | null =
+    parentOptions.find((option) => option.id === currentParentId) ?? null;
+  const hasComponents = (item?.childCoefficientTotal ?? 0) > 0;
+  const selectedParentAfterSave = selectedParent
+    ? Math.max(0, selectedParent.remaining - currentCoefficient)
+    : null;
 
   useEffect(() => {
     if (classCourseId || form.yearId || !globalYearId) {
@@ -121,7 +165,8 @@ export function ClassCourseForm({
       numberOfHours: item.numberOfHours == null ? "" : String(item.numberOfHours),
       coefficient: String(item.coefficient),
       status: item.status ? "1" : "0",
-      position: String((item as any).position ?? 0),
+      position: String(item.position ?? 0),
+      parentClassCourseId: item.parentClassCourseId == null ? "" : String(item.parentClassCourseId),
     });
   }, [item]);
 
@@ -136,6 +181,27 @@ export function ClassCourseForm({
     }
 
     const hours = form.numberOfHours.trim();
+    if (form.parentClassCourseId !== "") {
+      const parentId = Number(form.parentClassCourseId);
+      if (!parentId || parentId === classCourseId) {
+        setFormError("A class course cannot be its own parent.");
+        return;
+      }
+      const option = parentOptions.find((candidate) => candidate.id === parentId);
+      if (parentQuery.isSuccess && !option) {
+        setFormError(
+          "The selected parent course is not available for this class and academic year.",
+        );
+        return;
+      }
+      if (option && !option.fits) {
+        setFormError(
+          `The component coefficient (${formatCoefficient(currentCoefficient)}) exceeds the remaining parent coefficient (${formatCoefficient(option.remaining)}).`,
+        );
+        return;
+      }
+    }
+
     const body: SaveClassCourseBody = {
       classId,
       courseId,
@@ -144,6 +210,7 @@ export function ClassCourseForm({
       numberOfHours: hours === "" ? null : Number(hours),
       status: form.status !== "0",
       position: form.position.trim() === "" ? undefined : Number(form.position),
+      parentClassCourseId: form.parentClassCourseId === "" ? null : Number(form.parentClassCourseId),
     };
 
     try {
@@ -187,7 +254,11 @@ export function ClassCourseForm({
               required
               value={form.classId}
               onChange={(event) =>
-                setForm((current) => ({ ...current, classId: event.target.value }))
+                setForm((current) => ({
+                  ...current,
+                  classId: event.target.value,
+                  parentClassCourseId: "",
+                }))
               }
               className={`${inputClass} cursor-pointer`}
             >
@@ -224,7 +295,11 @@ export function ClassCourseForm({
               value={form.yearId}
               onChange={(event) => {
                 const nextYearId = event.target.value;
-                setForm((current) => ({ ...current, yearId: nextYearId }));
+                setForm((current) => ({
+                  ...current,
+                  yearId: nextYearId,
+                  parentClassCourseId: "",
+                }));
                 const parsed = Number(nextYearId);
                 if (parsed > 0) {
                   setYearId(parsed);
@@ -240,6 +315,39 @@ export function ClassCourseForm({
                 </option>
               ))}
             </select>
+          </Field>
+          <Field id="parentClassCourseId" label="Parent course">
+            <select
+              id="parentClassCourseId"
+              value={form.parentClassCourseId}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  parentClassCourseId: event.target.value,
+                }))
+              }
+              disabled={readOnly || hasComponents}
+              aria-describedby="parentClassCourse-help"
+              className={`${inputClass} cursor-pointer disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-muted`}
+            >
+              <option value="">No parent course</option>
+              {parentOptions.map((candidate) => (
+                <option key={candidate.id} value={String(candidate.id)}>
+                  {candidate.courseTitle} — coefficient {formatCoefficient(candidate.coefficient)},
+                  remaining {formatCoefficient(candidate.remaining)}
+                  {candidate.isCurrentParent ? " (current)" : ""}
+                  {candidate.status ? "" : " (inactive)"}
+                </option>
+              ))}
+            </select>
+            <span
+              id="parentClassCourse-help"
+              className="mt-1.5 block text-xs text-muted"
+            >
+              {hasComponents
+                ? "This course already has components, so it cannot become a component itself."
+                : "Optional. Only top-level courses from the same class and academic year can be parents."}
+            </span>
           </Field>
           <Field id="numberOfHours" label="Hours per week">
             <input
@@ -288,8 +396,43 @@ export function ClassCourseForm({
             </select>
           </Field>
         </div>
+        {selectedParent ? (
+          <div className="mt-4 rounded-xl border border-border bg-primary-soft/40 px-4 py-3 text-sm">
+            <p className="font-medium text-foreground">
+              Parent: {selectedParent.courseTitle}
+            </p>
+            <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-muted sm:grid-cols-4">
+              <div>
+                <dt className="text-xs uppercase tracking-wide">Parent coefficient</dt>
+                <dd className="tabular-nums text-foreground">{formatCoefficient(selectedParent.coefficient)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide">Allocated</dt>
+                <dd className="tabular-nums text-foreground">{formatCoefficient(selectedParent.allocated)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide">Remaining</dt>
+                <dd className="tabular-nums text-foreground">{formatCoefficient(selectedParent.remaining)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide">After saving</dt>
+                <dd className={`tabular-nums ${selectedParent.fits ? "text-foreground" : "text-red-600"}`}>
+                  {selectedParentAfterSave == null
+                    ? ""
+                    : formatCoefficient(selectedParentAfterSave)}
+                  {selectedParent.fits ? "" : " (exceeds parent)"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
         {formError ? (
-          <p className="mt-4 text-sm text-red-600">{formError}</p>
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {formError}
+          </div>
         ) : null}
         {readOnly ? null : (
           <div className="mt-8 flex justify-end gap-3">

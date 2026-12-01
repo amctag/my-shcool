@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { LoadingDots } from "@/components/dashboard/TableLoading";
 import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
 import { useGetGradeByCourseQuery } from "@/features/school/api/gradesApi";
+import { useGetClassCoursesQuery } from "@/features/school/api/coursesApi";
 import { selectAuthReady, selectAccessToken } from "@/features/auth/authSlice";
 import { useAppSelector } from "@/store/hooks";
 
@@ -69,6 +70,15 @@ export function GradeByCourseView({
   const { data, error, isLoading } = useGetGradeByCourseQuery(gradeId, {
     skip: !canFetch,
   });
+  const { data: classCoursesData } = useGetClassCoursesQuery(
+    {
+      page: 1,
+      limit: 100,
+      classId: data?.classId,
+      yearId: data?.yearId,
+    },
+    { skip: !canFetch || !data },
+  );
 
   if (isLoading) {
     return (
@@ -96,8 +106,23 @@ export function GradeByCourseView({
   const gradedStudents = data.students.filter(
     (student) => student.grade != null || student.comment,
   );
+  const gradedCourse =
+    classCoursesData?.items.find((item) => item.courseId === data.courseId) ??
+    null;
+  const gradedParent =
+    gradedCourse?.parentClassCourseId != null
+      ? classCoursesData?.items.find(
+          (item) => item.id === gradedCourse.parentClassCourseId,
+        ) ?? null
+      : null;
+  const gradedIsParent = gradedCourse
+    ? (classCoursesData?.items.some(
+        (item) => item.parentClassCourseId === gradedCourse.id,
+      ) ?? false)
+    : false;
 
   const editHref = `/grades/by-course/add?yearId=${data.yearId}&classId=${data.classId}&sectionId=${data.sectionId}&courseId=${data.courseId}&gradeTypeId=${data.gradeTypeId}`;
+  const gradeCardsHref = `/export-grade-card?yearId=${data.yearId}&classId=${data.classId}&sectionId=${data.sectionId}`;
 
   return (
     <div className="space-y-4">
@@ -121,6 +146,32 @@ export function GradeByCourseView({
           {data.yearTitle} · {data.className} · {data.sectionTitle} ·{" "}
           {data.gradeTypeTitle}
         </p>
+        {gradedCourse && gradedCourse.parentClassCourseId != null ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary">
+              Component of {gradedParent?.courseTitle ?? "a parent course"}
+            </span>
+            <Link
+              href={gradeCardsHref}
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              View calculated totals on grade cards
+            </Link>
+          </div>
+        ) : gradedIsParent ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+              Parent course — totals are calculated from components on grade
+              cards
+            </span>
+            <Link
+              href={gradeCardsHref}
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              View calculated totals on grade cards
+            </Link>
+          </div>
+        ) : null}
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-muted">

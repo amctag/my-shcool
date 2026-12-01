@@ -20,6 +20,7 @@ import {
 } from "@/features/school/api/gradesApi";
 import { useGetSectionsQuery } from "@/features/school/api/sectionsApi";
 import { useGetClassCoursesQuery } from "@/features/school/api/coursesApi";
+import { courseOptionsWithHierarchy } from "@/features/school/classCourseHierarchy";
 import { useSchoolYearFilter } from "@/features/school/useSchoolYearFilter";
 import { selectAuthReady, selectAccessToken } from "@/features/auth/authSlice";
 import { useAppSelector } from "@/store/hooks";
@@ -138,7 +139,7 @@ export function GradesByCourseTable() {
   const { data: classCoursesData } = useGetClassCoursesQuery(
     {
       page: 1,
-      limit: 20,
+      limit: 100,
       classId: draftClassId > 0 ? draftClassId : undefined,
       yearId: yearId ?? undefined,
       status: "active",
@@ -148,6 +149,10 @@ export function GradesByCourseTable() {
     { skip: !canFetch || !yearId || draftClassId <= 0 },
   );
   const courses = classCoursesData?.items ?? [];
+  const courseOptions = courseOptionsWithHierarchy(courses);
+  const hierarchyByCourseId = new Map(
+    courses.map((item) => [item.courseId, item]),
+  );
 
   const { data: gradeTypesData } = useGetDashboardGradeTypesListQuery(undefined, {
     skip: !canFetch,
@@ -246,9 +251,9 @@ export function GradesByCourseTable() {
             value={draftCourseId}
             options={[
               { value: 0, label: "All courses" },
-              ...courses.map((item) => ({
-                value: item.courseId,
-                label: item.courseTitle,
+              ...courseOptions.map((option) => ({
+                value: option.courseId,
+                label: option.label,
               })),
             ]}
             onChange={setDraftCourseId}
@@ -346,7 +351,10 @@ export function GradesByCourseTable() {
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                items.map((item) => {
+                  const hierarchy = hierarchyByCourseId.get(item.courseId);
+                  const isComponent = hierarchy?.parentClassCourseId != null;
+                  return (
                   <tr
                     key={item.id}
                     className={`border-b border-stone-100 last:border-b-0 odd:bg-white even:bg-primary-soft/50 ${isFetching ? "opacity-70" : ""}`}
@@ -355,7 +363,20 @@ export function GradesByCourseTable() {
                       {item.gradeTypeTitle}
                     </td>
                     <td className="px-5 py-4 font-medium text-foreground">
-                      {item.courseTitle}
+                      <div className={isComponent ? "ps-5 font-normal" : undefined}>
+                        {isComponent ? (
+                          <span aria-hidden className="text-muted">
+                            ↳{" "}
+                          </span>
+                        ) : null}
+                        {item.courseTitle}
+                      </div>
+                      {isComponent ? (
+                        <div className="ps-5 text-xs font-normal text-muted">
+                          Component of{" "}
+                          {hierarchy?.parentCourseTitle ?? "a parent course"}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-5 py-4 text-foreground">
                       {item.className}
@@ -380,7 +401,8 @@ export function GradesByCourseTable() {
                       </Link>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

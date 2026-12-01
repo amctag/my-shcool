@@ -181,7 +181,7 @@ export function ParentOpenGradeCard({
           Print / PDF
         </button>
       </div>
-      <GradeCardDocument data={data} />
+      <GradeCardDocument data={data} showConflictWarnings={false} />
     </div>
   );
 }

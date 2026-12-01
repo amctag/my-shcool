@@ -24,6 +24,11 @@ import {
   useGetCoursesQuery,
 } from "@/features/school/api/coursesApi";
 import { useSchoolYearFilter } from "@/features/school/useSchoolYearFilter";
+import {
+  groupClassCourses,
+  formatCoefficient,
+  parentAllocationStatus,
+} from "@/features/school/classCourseHierarchy";
 import { selectAuthReady, selectAccessToken } from "@/features/auth/authSlice";
 import { useAppSelector } from "@/store/hooks";
 import type {
@@ -212,6 +217,7 @@ export function ClassCoursesTable() {
   }
 
   const items = data?.items ?? [];
+  const hierarchyRows = groupClassCourses(items);
   useEffect(() => {
     setPositionDrafts((current) => {
       const next = { ...current };
@@ -319,21 +325,61 @@ export function ClassCoursesTable() {
                     {getApiErrorMessage(error, "Could not load class courses")}
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : hierarchyRows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-sm text-muted">
                     No class courses for this year.
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                hierarchyRows.map(({ item, depth, isParent, parentTitle, parentMissing }) => (
                   <tr
                     key={item.id}
-                    className={`border-b border-stone-100 last:border-b-0 ${isFetching ? "opacity-70" : ""}`}
+                    className={`border-b border-stone-100 last:border-b-0 ${
+                      isParent ? "bg-primary-soft/30" : ""
+                    } ${isFetching ? "opacity-70" : ""}`}
                   >
                     <td className="whitespace-nowrap px-5 py-4 font-semibold">{item.id}</td>
                     <td className="whitespace-nowrap px-5 py-4 font-semibold">{item.className}</td>
-                    <td className="whitespace-nowrap px-5 py-4">{item.courseTitle}</td>
+                    <td className="px-5 py-4">
+                      <div
+                        className={
+                          depth === 1 ? "ps-5 font-normal" : "font-semibold"
+                        }
+                      >
+                        {depth === 1 ? (
+                          <span aria-hidden className="text-muted">
+                            ↳{" "}
+                          </span>
+                        ) : null}
+                        {item.courseTitle}
+                        {isParent ? (
+                          <span className="ms-2 align-middle rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                            Parent
+                          </span>
+                        ) : null}
+                      </div>
+                      {depth === 1 ? (
+                        <div className="ps-5 text-xs text-muted">
+                          Component of{" "}
+                          {parentTitle ?? item.parentCourseTitle ?? "another course"}
+                          {parentMissing ? " (parent not shown here)" : ""}
+                        </div>
+                      ) : isParent ? (
+                        <div className="text-xs text-muted">
+                          Allocated {formatCoefficient(item.childCoefficientTotal)} /{" "}
+                          {formatCoefficient(item.coefficient)}
+                          {" · "}Remaining{" "}
+                          {formatCoefficient(item.remainingCoefficient)}
+                          {parentAllocationStatus(item) === "incomplete" ? (
+                            <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+                              Allocation incomplete — grade cards withhold this
+                              parent&apos;s component total
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="whitespace-nowrap px-5 py-4 tabular-nums">
                       {item.numberOfHours ?? "—"}
                     </td>
@@ -414,7 +460,12 @@ export function ClassCoursesTable() {
                         <button
                           type="button"
                           aria-label="Delete"
-                          disabled={deleteState.isLoading}
+                          disabled={deleteState.isLoading || isParent}
+                          title={
+                            isParent
+                              ? "Remove component courses before deleting this parent course"
+                              : undefined
+                          }
                           onClick={() => {
                             setDeleteError(null);
                             setPendingDelete({
@@ -422,7 +473,7 @@ export function ClassCoursesTable() {
                               label: `${item.className} / ${item.courseTitle}`,
                             });
                           }}
-                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Trash2 aria-hidden className="h-4 w-4" />
                         </button>
@@ -434,6 +485,13 @@ export function ClassCoursesTable() {
             </tbody>
           </table>
         </div>
+        {pagination && pagination.total > limit ? (
+          <p className="px-5 py-3 text-xs text-muted">
+            This list spans multiple pages. Component courses are grouped with
+            their parent when both appear on the same page; filter by class to
+            see the full hierarchy.
+          </p>
+        ) : null}
         {pagination && totalPages > 0 ? (
           <TablePagination
             page={page}

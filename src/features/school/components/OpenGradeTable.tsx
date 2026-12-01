@@ -12,6 +12,17 @@ import {
   type DashboardGradeCardCell,
   type DashboardGradeCardResponse,
 } from "@/features/school/types";
+import {
+  buildGradeCardRows,
+  buildGradeCardTypeViews,
+  formatMarkValue,
+  formatScoreValue,
+  gradeCardMaxTotal,
+  hasAllocationIncompleteParent,
+  hasIncompleteParent,
+  type GradeCardCourseRow,
+  type GradeCardTypeView,
+} from "@/features/school/gradeCardPresentation";
 import { useAppSelector } from "@/store/hooks";
 import "./grade-card-document.css";
 
@@ -29,21 +40,6 @@ function formatIssueDate(value: Date): string {
   return `${year}/${month}/${day}`;
 }
 
-function formatMaxMark(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  if (Number.isInteger(rounded)) {
-    return String(rounded);
-  }
-  return rounded.toFixed(2);
-}
-
-function formatScore(score: number | null | undefined): string {
-  if (score == null || Number.isNaN(score)) {
-    return "";
-  }
-  return Number(score).toFixed(2);
-}
-
 function getCellDisplay(
   cells: Record<string, DashboardGradeCardCell>,
   courseId: number,
@@ -55,57 +51,37 @@ function getCellDisplay(
 
 type GradeCardLabels = ReturnType<typeof gradeCardLabels>;
 
-type GradeCardCourse = {
-  classCourseId: number;
-  courseId: number;
-  courseTitle: string;
-  coefficient: number;
-  marksSum: number | null;
-  scaledAverage: number | null;
-  passed: boolean | null;
-  displayAverage?: string | null;
-};
-
-type GradeCardGradeType = {
-  detailId: number;
-  gradeTypeId: number;
-  gradeTypeTitle: string;
-  percentage: number | null;
-  marksSum?: number | null;
-  scaledAverage?: number | null;
-  passed?: boolean | null;
-  displayAverage?: string | null;
-};
-
-function formatResult(
-  passed: boolean | null | undefined,
-  labels: GradeCardLabels,
-): string {
-  if (passed == null) {
-    return "";
-  }
-  return passed ? labels.passed : labels.failed;
+function IncompleteMark({ labels }: { labels: GradeCardLabels }) {
+  return (
+    <span
+      className="grade-card-incomplete"
+      title={labels.incompleteNote}
+      aria-label={labels.incomplete}
+    >
+      *
+    </span>
+  );
 }
 
 function GradeCardTableCourseOnTop({
   labels,
-  courses,
-  gradeTypes,
+  rows,
+  typeViews,
   cells,
   averageScale,
   coefficientsTotal,
 }: {
   labels: GradeCardLabels;
-  courses: GradeCardCourse[];
-  gradeTypes: GradeCardGradeType[];
+  rows: GradeCardCourseRow[];
+  typeViews: GradeCardTypeView[];
   cells: Record<string, DashboardGradeCardCell>;
   averageScale: number;
   coefficientsTotal: number;
 }) {
-  const hasCourses = courses.length > 0;
-  const summaryColumns = 3;
+  const hasCourses = rows.length > 0;
+  const summaryColumns = 2;
   const columnCount =
-    2 + Math.max(courses.length, 1) + (hasCourses ? summaryColumns : 0);
+    2 + Math.max(rows.length, 1) + (hasCourses ? summaryColumns : 0);
 
   return (
     <>
@@ -115,13 +91,22 @@ function GradeCardTableCourseOnTop({
           <th className="max-mark-cell">{labels.maxMark}</th>
           {hasCourses ? (
             <>
-              {courses.map((course) => (
-                <th key={course.classCourseId} className="course-cell">
+              {rows.map(({ course, isParent, incomplete }) => (
+                <th
+                  key={course.classCourseId}
+                  className={`course-cell ${
+                    isParent ? "grade-card-course--parent" : ""
+                  } ${
+                    course.parentClassCourseId != null
+                      ? "grade-card-course--child"
+                      : ""
+                  }`}
+                >
                   {course.courseTitle}
+                  {incomplete ? <IncompleteMark labels={labels} /> : null}
                 </th>
               ))}
               <th className="course-cell summary-col">{labels.marksSum}</th>
-              <th className="course-cell summary-col">{labels.result}</th>
               <th className="course-cell summary-col">{labels.scaledAverage}</th>
             </>
           ) : (
@@ -131,27 +116,26 @@ function GradeCardTableCourseOnTop({
         <tr>
           <th className="max-mark-cell">{labels.maxMark}</th>
           <th className="max-mark-cell">
-            {coefficientsTotal > 0 ? formatMaxMark(coefficientsTotal) : ""}
+            {coefficientsTotal > 0 ? formatMarkValue(coefficientsTotal) : ""}
           </th>
           {hasCourses ? (
             <>
-              {courses.map((course) => (
+              {rows.map(({ course }) => (
                 <th
                   key={`max-${course.classCourseId}`}
                   className="max-mark-cell"
                 >
-                  {formatMaxMark(course.coefficient)}
+                  {formatMarkValue(course.coefficient)}
                 </th>
               ))}
               <th className="max-mark-cell summary-col">
                 {coefficientsTotal > 0
-                  ? formatMaxMark(coefficientsTotal)
+                  ? formatMarkValue(coefficientsTotal)
                   : labels.emptyGrade}
               </th>
-              <th className="max-mark-cell summary-col">{labels.emptyGrade}</th>
               <th className="max-mark-cell summary-col">
                 {averageScale > 0
-                  ? formatMaxMark(averageScale)
+                  ? formatMarkValue(averageScale)
                   : labels.emptyGrade}
               </th>
             </>
@@ -161,7 +145,7 @@ function GradeCardTableCourseOnTop({
         </tr>
       </thead>
       <tbody>
-        {gradeTypes.length === 0 ? (
+        {typeViews.length === 0 ? (
           <tr>
             <td colSpan={columnCount} style={{ padding: "2rem" }}>
               {labels.noDetails}
@@ -174,11 +158,11 @@ function GradeCardTableCourseOnTop({
             </td>
           </tr>
         ) : (
-          gradeTypes.map((gradeType) => (
+          typeViews.map((gradeType) => (
             <tr key={gradeType.detailId}>
-              <td className="course-cell">{gradeType.gradeTypeTitle}</td>
+              <td className="course-cell">{gradeType.title}</td>
               <td className="max-mark-cell">{labels.emptyGrade}</td>
-              {courses.map((course) => (
+              {rows.map(({ course }) => (
                 <td
                   key={`${gradeType.detailId}-${course.classCourseId}`}
                   className="grade-cell"
@@ -191,10 +175,7 @@ function GradeCardTableCourseOnTop({
                 </td>
               ))}
               <td className="grade-cell summary-col">
-                {formatScore(gradeType.marksSum)}
-              </td>
-              <td className="grade-cell summary-col">
-                {formatResult(gradeType.passed, labels)}
+                {formatScoreValue(gradeType.marksSum)}
               </td>
               <td className="grade-cell summary-col">
                 {gradeType.displayAverage ?? ""}
@@ -209,20 +190,20 @@ function GradeCardTableCourseOnTop({
 
 function GradeCardTableGradeOnTop({
   labels,
-  courses,
-  gradeTypes,
+  rows,
+  typeViews,
   cells,
   averageScale,
   coefficientsTotal,
 }: {
   labels: GradeCardLabels;
-  courses: GradeCardCourse[];
-  gradeTypes: GradeCardGradeType[];
+  rows: GradeCardCourseRow[];
+  typeViews: GradeCardTypeView[];
   cells: Record<string, DashboardGradeCardCell>;
   averageScale: number;
   coefficientsTotal: number;
 }) {
-  const gradeTypeColumns = Math.max(gradeTypes.length, 1);
+  const gradeTypeColumns = Math.max(typeViews.length, 1);
   const columnCount = 2 + gradeTypeColumns;
 
   return (
@@ -231,10 +212,10 @@ function GradeCardTableGradeOnTop({
         <tr>
           <th className="course-cell">{labels.course}</th>
           <th className="max-mark-cell">{labels.maxMark}</th>
-          {gradeTypes.length > 0 ? (
-            gradeTypes.map((gradeType) => (
+          {typeViews.length > 0 ? (
+            typeViews.map((gradeType) => (
               <th key={gradeType.detailId} className="grade-type-cell">
-                {gradeType.gradeTypeTitle}
+                {gradeType.title}
               </th>
             ))
           ) : (
@@ -243,7 +224,7 @@ function GradeCardTableGradeOnTop({
         </tr>
       </thead>
       <tbody>
-        {courses.length === 0 ? (
+        {rows.length === 0 ? (
           <tr>
             <td colSpan={columnCount} style={{ padding: "2rem" }}>
               {labels.noCourses}
@@ -251,14 +232,25 @@ function GradeCardTableGradeOnTop({
           </tr>
         ) : (
           <>
-            {courses.map((course) => (
+            {rows.map(({ course, isParent, incomplete }) => (
               <tr key={course.classCourseId}>
-                <td className="course-cell">{course.courseTitle}</td>
-                <td className="max-mark-cell">
-                  {formatMaxMark(course.coefficient)}
+                <td
+                  className={`course-cell ${
+                    isParent ? "grade-card-course--parent" : ""
+                  } ${
+                    course.parentClassCourseId != null
+                      ? "grade-card-course--child"
+                      : ""
+                  }`}
+                >
+                  {course.courseTitle}
+                  {incomplete ? <IncompleteMark labels={labels} /> : null}
                 </td>
-                {gradeTypes.length > 0 ? (
-                  gradeTypes.map((gradeType) => (
+                <td className="max-mark-cell">
+                  {formatMarkValue(course.coefficient)}
+                </td>
+                {typeViews.length > 0 ? (
+                  typeViews.map((gradeType) => (
                     <td
                       key={`${course.classCourseId}-${gradeType.detailId}`}
                       className="grade-cell"
@@ -279,29 +271,13 @@ function GradeCardTableGradeOnTop({
               <td className="course-cell">{labels.marksSum}</td>
               <td className="max-mark-cell">
                 {coefficientsTotal > 0
-                  ? formatMaxMark(coefficientsTotal)
+                  ? formatMarkValue(coefficientsTotal)
                   : labels.emptyGrade}
               </td>
-              {gradeTypes.length > 0 ? (
-                gradeTypes.map((gradeType) => (
+              {typeViews.length > 0 ? (
+                typeViews.map((gradeType) => (
                   <td key={`sum-${gradeType.detailId}`} className="grade-cell">
-                    {formatScore(gradeType.marksSum)}
-                  </td>
-                ))
-              ) : (
-                <td className="grade-cell">{labels.emptyGrade}</td>
-              )}
-            </tr>
-            <tr className="summary-row">
-              <td className="course-cell">{labels.result}</td>
-              <td className="max-mark-cell">{labels.emptyGrade}</td>
-              {gradeTypes.length > 0 ? (
-                gradeTypes.map((gradeType) => (
-                  <td
-                    key={`result-${gradeType.detailId}`}
-                    className="grade-cell"
-                  >
-                    {formatResult(gradeType.passed, labels)}
+                    {formatScoreValue(gradeType.marksSum)}
                   </td>
                 ))
               ) : (
@@ -312,11 +288,11 @@ function GradeCardTableGradeOnTop({
               <td className="course-cell">{labels.scaledAverage}</td>
               <td className="max-mark-cell">
                 {averageScale > 0
-                  ? formatMaxMark(averageScale)
+                  ? formatMarkValue(averageScale)
                   : labels.emptyGrade}
               </td>
-              {gradeTypes.length > 0 ? (
-                gradeTypes.map((gradeType) => (
+              {typeViews.length > 0 ? (
+                typeViews.map((gradeType) => (
                   <td key={`avg-${gradeType.detailId}`} className="grade-cell">
                     {gradeType.displayAverage ?? ""}
                   </td>
@@ -344,11 +320,14 @@ function gradeCardLabels(isRtl: boolean) {
       gradeType: "نوع العلامة",
       maxMark: "العلامة القصوى",
       marksSum: "مجموع العلامات",
-      result: "النتيجة",
       scaledAverage: "المعدل",
-      passed: "ناجح",
-      failed: "راسب",
       emptyGrade: "",
+      incomplete: "غير مكتمل",
+      incompleteNote:
+        "علامة الأم غير مكتملة: ليست كل المواد الفرعية لها علامة محفوظة.",
+      allocationIncompleteNote:
+        "علامة الأم غير مكتملة: لم يتم توزيع كامل معامل المادة الرئيسية على المواد الفرعية بعد، أو أن بعض العلامات غير محفوظة.",
+      conflictWarnings: "تحذيرات التعارض",
       noForm: "لا يوجد نموذج علامات مرتبط بهذا الصف للعام المحدد.",
       noCourses: "لا توجد مواد لهذا الصف.",
       noDetails: "لا توجد تفاصيل ظاهرة في نموذج العلامات.",
@@ -365,11 +344,14 @@ function gradeCardLabels(isRtl: boolean) {
     gradeType: "Grade type",
     maxMark: "Max mark",
     marksSum: "Marks sum",
-    result: "Result",
     scaledAverage: "Average",
-    passed: "Passed",
-    failed: "Failed",
     emptyGrade: "",
+    incomplete: "Incomplete",
+    incompleteNote:
+      "Parent total is incomplete: at least one component has no saved grade.",
+    allocationIncompleteNote:
+      "Parent total is incomplete: its coefficient is not yet fully allocated to component courses, or a component has no saved grade.",
+    conflictWarnings: "Conflict warnings",
     noForm: "No grade form is assigned to this class for the selected year.",
     noCourses: "No courses found for this class.",
     noDetails: "This grade form has no visible details yet.",
@@ -378,8 +360,10 @@ function gradeCardLabels(isRtl: boolean) {
 
 export function GradeCardDocument({
   data,
+  showConflictWarnings = true,
 }: {
   data: DashboardGradeCardResponse;
+  showConflictWarnings?: boolean;
 }) {
   const issueDate = formatIssueDate(new Date());
   const { student, gradeForm, courses, gradeTypes } = data;
@@ -391,9 +375,12 @@ export function GradeCardDocument({
   const courseOnTop = tableFormat === GRADE_FORM_TABLE_FORMAT.courseOnTop;
   const classSectionLabel = `${student.className}/${student.sectionTitle}`;
   const averageScale = Number(gradeForm?.average ?? 0);
-  const coefficientsTotal =
-    data.coefficientsTotal ??
-    courses.reduce((sum, course) => sum + course.coefficient, 0);
+  const rows = buildGradeCardRows(courses);
+  const coefficientsTotal = gradeCardMaxTotal(rows, data.coefficientsTotal);
+  const typeViews = buildGradeCardTypeViews(gradeTypes, coefficientsTotal);
+  const incompleteParents = hasIncompleteParent(rows);
+  const allocationIncomplete = hasAllocationIncompleteParent(rows);
+  const conflictWarnings = data.conflictWarnings ?? [];
 
   return (
     <article
@@ -415,6 +402,19 @@ export function GradeCardDocument({
         </div>
       </header>
 
+      {showConflictWarnings && conflictWarnings.length > 0 ? (
+        <aside className="grade-card-conflict-warnings" role="alert">
+          <strong className="grade-card-conflict-warnings__title">
+            {labels.conflictWarnings}
+          </strong>
+          <ul>
+            {conflictWarnings.map((warning, index) => (
+              <li key={`${index}-${warning}`}>{warning}</li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
+
       {!gradeForm ? (
         <p className="grade-card-message">{labels.noForm}</p>
       ) : null}
@@ -427,8 +427,8 @@ export function GradeCardDocument({
           {courseOnTop ? (
             <GradeCardTableCourseOnTop
               labels={labels}
-              courses={courses}
-              gradeTypes={gradeTypes}
+              rows={rows}
+              typeViews={typeViews}
               cells={cells}
               averageScale={averageScale}
               coefficientsTotal={coefficientsTotal}
@@ -436,8 +436,8 @@ export function GradeCardDocument({
           ) : (
             <GradeCardTableGradeOnTop
               labels={labels}
-              courses={courses}
-              gradeTypes={gradeTypes}
+              rows={rows}
+              typeViews={typeViews}
               cells={cells}
               averageScale={averageScale}
               coefficientsTotal={coefficientsTotal}
@@ -446,7 +446,16 @@ export function GradeCardDocument({
         </table>
       </div>
 
-      {gradeForm && !courseOnTop && gradeTypes.length === 0 && courses.length > 0 ? (
+      {incompleteParents ? (
+        <p className="grade-card-note">
+          <span className="grade-card-incomplete">*</span>{" "}
+          {allocationIncomplete
+            ? labels.allocationIncompleteNote
+            : labels.incompleteNote}
+        </p>
+      ) : null}
+
+      {gradeForm && !courseOnTop && typeViews.length === 0 && rows.length > 0 ? (
         <p className="grade-card-message">{labels.noDetails}</p>
       ) : null}
     </article>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { FilterSelect } from "@/components/dashboard/FilterSelect";
@@ -17,6 +18,9 @@ import {
 } from "@/features/school/api/gradesApi";
 import { useGetSectionsQuery } from "@/features/school/api/sectionsApi";
 import { useSchoolYearFilter } from "@/features/school/useSchoolYearFilter";
+import {
+  courseOptionsWithHierarchy,
+} from "@/features/school/classCourseHierarchy";
 import { useAppSelector } from "@/store/hooks";
 import type { DashboardGradeByCourseStudent } from "@/features/school/types";
 
@@ -30,6 +34,10 @@ type StudentEntry = {
   studentName: string;
   grade: string;
   comment: string;
+  /** Backend value for parent sheets: components without a saved grade. */
+  missingComponentCount: number | null;
+  /** Backend value: direct parent and component grades both exist. */
+  hasHierarchyConflict: boolean;
 };
 
 type GradeByCourseFormProps = {
@@ -60,6 +68,7 @@ export function GradeByCourseForm({
   const [students, setStudents] = useState<StudentEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [hierarchyWarnings, setHierarchyWarnings] = useState<string[]>([]);
   const [autoLoaded, setAutoLoaded] = useState(false);
 
   useEffect(() => {
@@ -91,7 +100,7 @@ export function GradeByCourseForm({
     useGetClassCoursesQuery(
     {
       page: 1,
-      limit: 20,
+      limit: 100,
       classId: classId > 0 ? classId : undefined,
       yearId: yearId ?? undefined,
       status: "active",
@@ -101,6 +110,23 @@ export function GradeByCourseForm({
     { skip: !authReady || !yearId || classId <= 0 },
   );
   const courses = classCoursesData?.items ?? [];
+  const courseOptions = courseOptionsWithHierarchy(courses);
+  const selectedCourse =
+    courses.find((item) => item.courseId === courseId) ?? null;
+  const selectedCourseComponents = selectedCourse
+    ? courses.filter(
+        (item) => item.parentClassCourseId === selectedCourse.id,
+      )
+    : [];
+  const selectedCourseParent =
+    selectedCourse?.parentClassCourseId != null
+      ? courses.find((item) => item.id === selectedCourse.parentClassCourseId) ??
+        null
+      : null;
+  const gradeCardsHref =
+    yearId && classId > 0 && sectionId > 0
+      ? `/export-grade-card?yearId=${yearId}&classId=${classId}&sectionId=${sectionId}`
+      : null;
 
   const { data: gradeTypesData } = useGetDashboardGradeTypesListQuery(undefined, {
     skip: !authReady,
@@ -169,8 +195,11 @@ export function GradeByCourseForm({
           studentName: student.studentName,
           grade: student.grade != null ? String(student.grade) : "",
           comment: student.comment ?? "",
+          missingComponentCount: student.missingComponentCount ?? null,
+          hasHierarchyConflict: student.hasHierarchyConflict === true,
         })),
       );
+      setHierarchyWarnings(result.hierarchy?.conflictWarnings ?? []);
       setLoaded(true);
     } catch (error) {
       setFormError(getApiErrorMessage(error, "Could not load students"));
@@ -347,9 +376,9 @@ export function GradeByCourseForm({
           value={courseId}
           options={[
             { value: 0, label: "Select course" },
-            ...courses.map((item) => ({
-              value: item.courseId,
-              label: item.courseTitle,
+            ...courseOptions.map((option) => ({
+              value: option.courseId,
+              label: option.label,
             })),
           ]}
           onChange={(value) => {
@@ -416,9 +445,65 @@ export function GradeByCourseForm({
         </button>
       </div>
 
+      {selectedCourse && selectedCourse.parentClassCourseId != null ? (
+        <div className="rounded-xl border border-border bg-primary-soft/40 px-4 py-3 text-sm">
+          <p className="font-medium text-foreground">
+            Component course
+            {selectedCourseParent
+              ? ` of ${selectedCourseParent.courseTitle}`
+              : ""}
+          </p>
+          <p className="mt-1 text-muted">
+            The parent total is calculated by the backend on grade cards. A
+            direct grade on the parent course cannot coexist with component
+            grades for the same student and assessment.
+          </p>
+          {gradeCardsHref ? (
+            <Link
+              href={gradeCardsHref}
+              className="mt-2 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              View calculated totals on grade cards
+            </Link>
+          ) : null}
+        </div>
+      ) : selectedCourse && selectedCourseComponents.length > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-medium">Parent course</p>
+          <p className="mt-1">
+            {selectedCourseComponents.length} component course
+            {selectedCourseComponents.length === 1 ? "" : "s"}:{" "}
+            {selectedCourseComponents
+              .map((component) => component.courseTitle)
+              .join(", ")}
+            . Grade cards calculate this total from the components; a direct
+            grade here conflicts with component grades.
+          </p>
+          {gradeCardsHref ? (
+            <Link
+              href={gradeCardsHref}
+              className="mt-2 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              View calculated totals on grade cards
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
       {loadingStudents ? (
         <div className="rounded-xl border border-border bg-primary-soft/30 px-4 py-3">
           <LoadingDots label="Loading students" />
+        </div>
+      ) : null}
+
+      {loaded && hierarchyWarnings.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {hierarchyWarnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
         </div>
       ) : null}
 
@@ -447,6 +532,19 @@ export function GradeByCourseForm({
                   >
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                       {student.studentName}
+                      {student.missingComponentCount != null &&
+                      student.missingComponentCount > 0 ? (
+                        <span className="ms-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-normal text-muted">
+                          {student.missingComponentCount} component
+                          {student.missingComponentCount === 1 ? "" : "s"}{" "}
+                          missing
+                        </span>
+                      ) : null}
+                      {student.hasHierarchyConflict ? (
+                        <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-900">
+                          Parent/component conflict
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <input
@@ -496,9 +594,12 @@ export function GradeByCourseForm({
       ) : null}
 
       {formError ? (
-        <p className="text-sm text-red-600" role="alert">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {formError}
-        </p>
+        </div>
       ) : null}
 
       <div className="flex justify-end gap-3 border-t border-stone-100 pt-4">
