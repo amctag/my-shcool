@@ -7,6 +7,13 @@
  * module imports only types so it can be tested with Node's strip-types runner.
  */
 
+import type {
+  ClassGradeReportCourse,
+  ClassGradeReportResponse,
+  ClassGradeReportResult,
+  ClassGradeReportStudent,
+} from "./types";
+
 export type GradeCardCourseLike = {
   classCourseId: number;
   courseId: number;
@@ -332,4 +339,409 @@ export function resolveGradeCardLocale(
     return "ar";
   }
   return preferredLanguage?.toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
+/* ------------------------------------------------------------------------ */
+/* Class-wide grade report                                                   */
+/*                                                                           */
+/* Every number comes from the backend report (produced by the grade-card    */
+/* service). These helpers only order, filter, label and lay out that data.  */
+/* ------------------------------------------------------------------------ */
+
+export type ReportColumn = {
+  course: ClassGradeReportCourse;
+  /** Parent subtotal column (shown after its components). */
+  isParent: boolean;
+  /** Component column (indented under its parent subtotal). */
+  isComponent: boolean;
+  /** Title of the parent course for a component, if known. */
+  parentTitle: string | null;
+};
+
+/**
+ * Course columns in grade-card order: components first, then their parent
+ * subtotal, standalone courses in configured order. Reuses the grade card's
+ * hierarchy ordering so the report and the card can never disagree.
+ */
+export function reportColumns(courses: ClassGradeReportCourse[]): ReportColumn[] {
+  const byClassCourseId = new Map(courses.map((course) => [course.classCourseId, course]));
+  return toRows(courses).map((row) => ({
+    course: byClassCourseId.get(row.course.classCourseId)!,
+    isParent: row.isParent,
+    isComponent: row.depth === 1,
+    parentTitle: row.parentTitle,
+  }));
+}
+
+function toRows(courses: ClassGradeReportCourse[]): GradeCardCourseRow[] {
+  return buildGradeCardRows(
+    courses.map((course) => ({
+      classCourseId: course.classCourseId,
+      courseId: course.courseId,
+      courseTitle: course.courseTitle,
+      parentClassCourseId: course.parentClassCourseId,
+      coefficient: course.coefficient,
+      marksSum: null,
+      componentsIncomplete: false,
+      componentAllocationIncomplete: course.componentAllocationIncomplete,
+    })),
+  );
+}
+
+/**
+ * Splits columns into print pages of at most `maxColumns` course columns
+ * without separating a parent subtotal from its components.
+ */
+export function chunkReportColumns(
+  courses: ClassGradeReportCourse[],
+  maxColumns: number,
+): ReportColumn[][] {
+  const columns = reportColumns(courses);
+  const byClassCourseId = new Map(columns.map((column) => [column.course.classCourseId, column]));
+  const groups = buildGradeCardGroups(toRows(courses)).map((group) =>
+    group.rows.map((row) => byClassCourseId.get(row.course.classCourseId)!),
+  );
+  const pages: ReportColumn[][] = [];
+  let current: ReportColumn[] = [];
+  for (const group of groups) {
+    if (current.length > 0 && current.length + group.length > maxColumns) {
+      pages.push(current);
+      current = [];
+    }
+    current.push(...group);
+  }
+  if (current.length > 0 || pages.length === 0) {
+    pages.push(current);
+  }
+  return pages;
+}
+
+export type ReportSort = "name" | "total" | "average" | "rank";
+export type ReportResultFilter = "all" | ClassGradeReportResult;
+
+/** Lower-cases and strips Arabic diacritics/tatweel for forgiving search. */
+export function normalizeSearch(value: string): string {
+  return value
+    .toLocaleLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ًͯ-ٰٟـ]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .trim();
+}
+
+/**
+ * Search, result filter and sort. Totals and averages sort high to low,
+ * rank low to high; missing values always sort last; ties fall back to name.
+ */
+export function filterAndSortStudents(
+  students: ClassGradeReportStudent[],
+  options: { search: string; result: ReportResultFilter; sort: ReportSort },
+): ClassGradeReportStudent[] {
+  const query = normalizeSearch(options.search);
+  const byName = (a: ClassGradeReportStudent, b: ClassGradeReportStudent) =>
+    a.studentName.localeCompare(b.studentName, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  const numeric = (
+    pick: (student: ClassGradeReportStudent) => number | null,
+    direction: 1 | -1,
+  ) => (a: ClassGradeReportStudent, b: ClassGradeReportStudent) => {
+    const x = pick(a);
+    const y = pick(b);
+    if (x == null && y == null) return byName(a, b);
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return x === y ? byName(a, b) : (x - y) * direction;
+  };
+  const comparator =
+    options.sort === "total"
+      ? numeric((s) => s.marksSum, -1)
+      : options.sort === "average"
+        ? numeric((s) => s.scaledAverage, -1)
+        : options.sort === "rank"
+          ? numeric((s) => s.rank, 1)
+          : byName;
+  return students
+    .filter((student) => options.result === "all" || student.result === options.result)
+    .filter(
+      (student) =>
+        query.length === 0 ||
+        normalizeSearch(student.studentName).includes(query) ||
+        String(student.studentId).includes(query) ||
+        String(student.registrationId).includes(query),
+    )
+    .slice()
+    .sort(comparator);
+}
+
+export const CLASS_REPORT_LABELS: Record<
+  GradeCardLocale,
+  {
+    title: string;
+    school: string;
+    academicYear: string;
+    className: string;
+    section: string;
+    term: string;
+    assessment: string;
+    studentId: string;
+    student: string;
+    maxMark: string;
+    total: string;
+    average: string;
+    appreciation: string;
+    rank: string;
+    students: string;
+    passRate: string;
+    search: string;
+    allResults: string;
+    sortBy: string;
+    sortName: string;
+    sortTotal: string;
+    sortAverage: string;
+    sortRank: string;
+    print: string;
+    pdf: string;
+    excel: string;
+    empty: string;
+    noMatches: string;
+    noForm: string;
+    noPeriods: string;
+    loading: string;
+    incompleteNote: string;
+    rankNote: string;
+    continued: string;
+  } & (typeof GRADE_CARD_RESULT_LABELS)["en"]
+> = {
+  en: {
+    ...GRADE_CARD_RESULT_LABELS.en,
+    title: "Class Grade Report",
+    school: "School",
+    academicYear: "Academic year",
+    className: "Class",
+    section: "Section",
+    term: "Term",
+    assessment: "Assessment",
+    studentId: "ID",
+    student: "Student",
+    maxMark: "Max",
+    total: "Total",
+    average: "Average",
+    appreciation: "Appreciation",
+    rank: "Rank",
+    students: "Students",
+    passRate: "Pass rate",
+    search: "Search student",
+    allResults: "All results",
+    sortBy: "Sort by",
+    sortName: "Name",
+    sortTotal: "Total marks",
+    sortAverage: "Average",
+    sortRank: "Rank",
+    print: "Print",
+    pdf: "Export PDF",
+    excel: "Export Excel",
+    empty: "No students are registered in this section.",
+    noMatches: "No students match the current filters.",
+    noForm: "No grade form is assigned to this class for the selected year.",
+    noPeriods: "This grade form has no visible assessments yet.",
+    loading: "Loading class report",
+    incompleteNote: "Incomplete: a parent total is withheld because component grades are missing or not fully allocated.",
+    rankNote: "Rank by average among complete results; equal averages share a rank (1, 2, 2, 4). Incomplete results are not ranked.",
+    continued: "continued",
+  },
+  ar: {
+    ...GRADE_CARD_RESULT_LABELS.ar,
+    title: "كشف علامات الصف",
+    school: "المدرسة",
+    academicYear: "العام الدراسي",
+    className: "الصف",
+    section: "الشعبة",
+    term: "الفصل",
+    assessment: "التقييم",
+    studentId: "الرقم",
+    student: "التلميذ",
+    maxMark: "القصوى",
+    total: "المجموع",
+    average: "المعدل",
+    appreciation: "التقدير",
+    rank: "الترتيب",
+    students: "التلاميذ",
+    passRate: "نسبة النجاح",
+    search: "البحث عن تلميذ",
+    allResults: "كل النتائج",
+    sortBy: "الترتيب حسب",
+    sortName: "الاسم",
+    sortTotal: "المجموع",
+    sortAverage: "المعدل",
+    sortRank: "الترتيب",
+    print: "طباعة",
+    pdf: "تصدير PDF",
+    excel: "تصدير Excel",
+    empty: "لا يوجد تلاميذ مسجلون في هذه الشعبة.",
+    noMatches: "لا يوجد تلاميذ يطابقون عوامل التصفية الحالية.",
+    noForm: "لا يوجد نموذج علامات مرتبط بهذا الصف للعام المحدد.",
+    noPeriods: "لا توجد تقييمات ظاهرة في نموذج العلامات بعد.",
+    loading: "جارٍ تحميل كشف الصف",
+    incompleteNote: "غير مكتمل: لم تُحتسب علامة المادة الرئيسية لأن علامات بعض المواد الفرعية ناقصة أو أن المعامل غير موزع بالكامل.",
+    rankNote: "الترتيب حسب المعدل للنتائج المكتملة فقط؛ المعدلات المتساوية تتشارك الترتيب (1، 2، 2، 4). النتائج غير المكتملة لا تُرتَّب.",
+    continued: "تابع",
+  },
+  fr: {
+    ...GRADE_CARD_RESULT_LABELS.fr,
+    title: "Relevé des notes de la classe",
+    school: "École",
+    academicYear: "Année scolaire",
+    className: "Classe",
+    section: "Section",
+    term: "Période",
+    assessment: "Évaluation",
+    studentId: "N°",
+    student: "Élève",
+    maxMark: "Max",
+    total: "Total",
+    average: "Moyenne",
+    appreciation: "Appréciation",
+    rank: "Rang",
+    students: "Élèves",
+    passRate: "Taux de réussite",
+    search: "Rechercher un élève",
+    allResults: "Tous les résultats",
+    sortBy: "Trier par",
+    sortName: "Nom",
+    sortTotal: "Total des notes",
+    sortAverage: "Moyenne",
+    sortRank: "Rang",
+    print: "Imprimer",
+    pdf: "Exporter en PDF",
+    excel: "Exporter en Excel",
+    empty: "Aucun élève n’est inscrit dans cette section.",
+    noMatches: "Aucun élève ne correspond aux filtres actuels.",
+    noForm: "Aucun modèle de bulletin n’est associé à cette classe pour l’année choisie.",
+    noPeriods: "Ce modèle de bulletin n’a pas encore d’évaluations visibles.",
+    loading: "Chargement du relevé de la classe",
+    incompleteNote: "Incomplet : le total d’une matière principale n’est pas affiché car des notes de sous-matières manquent ou le coefficient n’est pas entièrement réparti.",
+    rankNote: "Rang selon la moyenne parmi les résultats complets ; les moyennes égales partagent le même rang (1, 2, 2, 4). Les résultats incomplets ne sont pas classés.",
+    continued: "suite",
+  },
+};
+
+export type ClassReportLabels = (typeof CLASS_REPORT_LABELS)["en"];
+
+export function hasAppreciation(report: ClassGradeReportResponse): boolean {
+  return report.students.some((student) => student.appreciation != null);
+}
+
+export type SheetCell = string | number | null;
+export type SheetMerge = { s: { r: number; c: number }; e: { r: number; c: number } };
+
+/**
+ * Spreadsheet layout shared by the Excel export: identity lines, a
+ * three-level header (parent group / course / max mark) and one row per
+ * student. Scores, totals, averages and ranks stay numeric; missing values are
+ * empty cells (never 0); saved zeros stay 0.
+ */
+export function buildClassReportSheet(
+  report: ClassGradeReportResponse,
+  students: ClassGradeReportStudent[],
+  labels: ClassReportLabels,
+): { rows: SheetCell[][]; merges: SheetMerge[] } {
+  const columns = reportColumns(report.courses);
+  const withAppreciation = hasAppreciation(report);
+  const rows: SheetCell[][] = [];
+  const merges: SheetMerge[] = [];
+
+  rows.push([labels.title]);
+  rows.push([`${labels.school}: ${report.school.name}`]);
+  rows.push([
+    `${labels.academicYear}: ${report.year.title}`,
+    `${labels.className}: ${report.class.name}`,
+    `${labels.section}: ${report.section.title}`,
+  ]);
+  rows.push([
+    `${labels.term}: ${report.selected?.periodTitle ?? ""}`,
+    `${labels.assessment}: ${report.selected?.title ?? ""}`,
+  ]);
+  rows.push([]);
+
+  const top = rows.length;
+  const fixed = [labels.studentId, labels.student];
+  const tail = [
+    labels.total,
+    labels.average,
+    labels.result,
+    ...(withAppreciation ? [labels.appreciation] : []),
+    labels.rank,
+  ];
+  const groupRow: SheetCell[] = [...fixed];
+  const titleRow: SheetCell[] = [...fixed];
+  const maxRow: SheetCell[] = [null, labels.maxMark];
+  columns.forEach((column) => {
+    const groupTitle = column.isComponent
+      ? (column.parentTitle ?? "")
+      : column.isParent
+        ? column.course.courseTitle
+        : column.course.courseTitle;
+    groupRow.push(groupTitle);
+    titleRow.push(column.course.courseTitle);
+    maxRow.push(column.course.coefficient);
+  });
+  groupRow.push(...tail);
+  titleRow.push(...tail);
+  maxRow.push(
+    report.coefficientsTotal,
+    report.gradeForm?.average ?? null,
+    null,
+    ...(withAppreciation ? [null] : []),
+    null,
+  );
+  rows.push(groupRow, titleRow, maxRow);
+
+  const firstCourse = fixed.length;
+  // Fixed and summary columns span the group + title rows.
+  for (let c = 0; c < fixed.length; c += 1) {
+    merges.push({ s: { r: top, c }, e: { r: top + 1, c } });
+  }
+  const tailStart = firstCourse + columns.length;
+  for (let c = tailStart; c < tailStart + tail.length; c += 1) {
+    merges.push({ s: { r: top, c }, e: { r: top + 1, c } });
+  }
+  // Group label spans components + parent; standalone spans two header rows.
+  let index = 0;
+  while (index < columns.length) {
+    const column = columns[index];
+    if (column.isComponent && !column.isParent) {
+      let end = index;
+      while (end + 1 < columns.length && columns[end + 1].isComponent) end += 1;
+      if (end + 1 < columns.length && columns[end + 1].isParent) end += 1;
+      merges.push({ s: { r: top, c: firstCourse + index }, e: { r: top, c: firstCourse + end } });
+      index = end + 1;
+      continue;
+    }
+    merges.push({
+      s: { r: top, c: firstCourse + index },
+      e: { r: top + 1, c: firstCourse + index },
+    });
+    index += 1;
+  }
+
+  for (const student of students) {
+    rows.push([
+      student.studentId,
+      student.studentName,
+      ...columns.map((column) => {
+        const cell = student.cells[String(column.course.courseId)];
+        return cell?.score ?? null;
+      }),
+      student.marksSum,
+      student.scaledAverage,
+      labels[student.result],
+      ...(withAppreciation ? [student.appreciation] : []),
+      student.rank,
+    ]);
+  }
+  return { rows, merges };
 }

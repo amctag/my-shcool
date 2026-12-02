@@ -1,0 +1,391 @@
+/* Class grade report — screen and A4 landscape print.
+   Parent subtotal columns: subtle shade, bold, heavier inline border.
+   Uses logical properties so RTL and LTR both work. */
+.class-report {
+  --cr-border: #d6d3d1;
+  --cr-strong: #1c1917;
+  --cr-head: #f5f5f4;
+  --cr-parent: #e7f3ee;
+  --cr-parent-rule: 2px solid #44403c;
+  --cr-sticky-bg: #ffffff;
+}
+
+.class-report-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--cr-border);
+}
+
+.class-report-tab {
+  white-space: nowrap;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #57534e;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+
+.class-report-tab:hover {
+  color: var(--cr-strong);
+}
+
+.class-report-tab--active {
+  color: var(--color-primary, #f1612d);
+  border-bottom-color: var(--color-primary, #f1612d);
+  font-weight: 600;
+}
+
+.class-report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #57534e;
+}
+
+.class-report-field select,
+.class-report-field input {
+  height: 2.5rem;
+  min-width: 11rem;
+  border: 1px solid var(--cr-border);
+  border-radius: 0.5rem;
+  background: #fff;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--cr-strong);
+}
+
+.class-report-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--color-primary, #f1612d);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--color-primary, #f1612d);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.class-report-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.class-report-tone--passed { color: #15803d; }
+.class-report-tone--failed { color: #b91c1c; }
+.class-report-tone--incomplete { color: #57534e; }
+
+/* Scroll container: sticky header row(s) and sticky ID + name columns. */
+.class-report-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--cr-border);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.class-report-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  font-size: 0.82rem;
+  color: var(--cr-strong);
+}
+
+.class-report-table th,
+.class-report-table td {
+  border-bottom: 1px solid var(--cr-border);
+  border-inline-end: 1px solid var(--cr-border);
+  padding: 0.45rem 0.5rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.class-report-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.class-report-table thead th {
+  background: var(--cr-head);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.class-report-max-row th {
+  font-weight: 600;
+  color: #44403c;
+}
+
+.class-report-fixed {
+  position: sticky;
+  z-index: 2;
+  background: var(--cr-sticky-bg);
+}
+
+thead .class-report-fixed {
+  z-index: 4;
+  background: var(--cr-head);
+}
+
+.class-report-fixed--id {
+  inset-inline-start: 0;
+  min-width: 4.5rem;
+  width: 4.5rem;
+}
+
+.class-report-fixed--name {
+  inset-inline-start: 4.5rem;
+  min-width: 13rem;
+  text-align: start !important;
+  font-weight: 600;
+  box-shadow: inset -1px 0 0 var(--cr-border);
+}
+
+.class-report-table tbody tr:hover td,
+.class-report-table tbody tr:hover th {
+  background-color: #fafaf9;
+}
+
+.class-report-col--component.class-report-course {
+  font-weight: 500;
+}
+
+.class-report-col--parent {
+  background: var(--cr-parent) !important;
+  font-weight: 800;
+  border-inline-start: var(--cr-parent-rule);
+  border-inline-end: var(--cr-parent-rule) !important;
+}
+
+.class-report-summary {
+  background: #fafaf9;
+  font-weight: 700;
+}
+
+.class-report-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.class-report-result {
+  font-weight: 700;
+}
+
+.class-report-result--passed { color: #15803d; }
+.class-report-result--failed { color: #b91c1c; }
+.class-report-result--incomplete { color: #57534e; font-weight: 600; }
+
+.class-report-incomplete {
+  color: #b45309;
+  font-weight: 700;
+}
+
+/* Many courses: vertical course titles keep columns narrow but readable. */
+.class-report-table--vertical .class-report-course {
+  vertical-align: bottom;
+  padding: 0.5rem 0.25rem;
+}
+
+.class-report-table--vertical .class-report-course-title {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  max-height: 11rem;
+}
+
+/* Print view chrome (screen) */
+.class-report-print-page {
+  min-height: 100%;
+  overflow: auto;
+  background: #f5f5f4;
+}
+
+.class-report-print-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 10px rgb(0 0 0 / 8%);
+}
+
+.class-report-print-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--color-primary, #f1612d);
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.class-report-print {
+  margin: 1rem auto;
+  width: min(297mm, calc(100% - 2rem));
+  background: #fff;
+  padding: 8mm;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 10%);
+}
+
+.class-report-print-section + .class-report-print-section {
+  margin-top: 10mm;
+}
+
+.class-report-heading {
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+  margin-bottom: 3mm;
+  padding-bottom: 2mm;
+  border-bottom: 2px solid var(--cr-strong);
+}
+
+.class-report-logo {
+  height: 14mm;
+  width: auto;
+}
+
+.class-report-school {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.class-report-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.class-report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 1mm;
+  font-size: 0.78rem;
+}
+
+.class-report-meta div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.class-report-meta dt {
+  color: #57534e;
+}
+
+.class-report-meta dd {
+  font-weight: 700;
+}
+
+.class-report-caption {
+  caption-side: top;
+  text-align: end;
+  font-size: 0.72rem;
+  color: #57534e;
+  padding-bottom: 1mm;
+}
+
+.class-report-print .class-report-table {
+  width: 100%;
+  table-layout: auto;
+}
+
+.class-report-print .class-report-fixed {
+  position: static;
+}
+
+.class-report-print-notes,
+.class-report-print-empty {
+  margin-top: 2mm;
+  font-size: 0.72rem;
+  color: #44403c;
+}
+
+/* A4 landscape for the class report only. A named page keeps it separate
+   from the individual grade card's default A4 portrait page rule. */
+@page class-report {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .grade-card-route,
+  .class-report-print-page {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .class-report-print-toolbar {
+    display: none !important;
+  }
+
+  .class-report-print {
+    page: class-report;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .class-report-print-section--continued {
+    break-before: page;
+    page-break-before: always;
+    margin-top: 0 !important;
+  }
+
+  .class-report-print .class-report-table {
+    font-size: 7.5pt;
+  }
+
+  .class-report-print .class-report-table th,
+  .class-report-print .class-report-table td {
+    padding: 1mm 0.8mm;
+  }
+
+  .class-report-print .class-report-fixed--name {
+    min-width: 0;
+    width: 34mm;
+    white-space: normal;
+  }
+
+  .class-report-print .class-report-fixed--id {
+    min-width: 0;
+    width: 11mm;
+  }
+
+  .class-report-print .class-report-table thead {
+    position: static;
+    display: table-header-group;
+  }
+
+  .class-report-print .class-report-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .class-report-heading {
+    break-after: avoid;
+  }
+}

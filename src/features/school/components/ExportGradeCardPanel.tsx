@@ -13,6 +13,9 @@ import { useGetRegistrationsQuery } from "@/features/school/api/registrationsApi
 import { useGetSectionsQuery } from "@/features/school/api/sectionsApi";
 import { useSchoolYearFilter } from "@/features/school/useSchoolYearFilter";
 import { useAppSelector } from "@/store/hooks";
+import { ClassGradeReportView } from "./ClassGradeReportView";
+
+type ExportMode = "cards" | "report";
 
 const PAGE_SIZE = 50;
 
@@ -64,6 +67,7 @@ export function ExportGradeCardPanel() {
   }, [yearId]);
 
   const [filtersApplied, setFiltersApplied] = useState(false);
+  const [mode, setMode] = useState<ExportMode>("cards");
 
   const canLoadStudents =
     filtersApplied &&
@@ -121,7 +125,9 @@ export function ExportGradeCardPanel() {
     if (!draftClassId || !sectionsReady) {
       return;
     }
-    const stillValid = sections.some((section) => section.id === draftSectionId);
+    const stillValid = sections.some(
+      (section) => section.id === draftSectionId,
+    );
     if (!stillValid) {
       setDraftSectionId(0);
     }
@@ -198,9 +204,7 @@ export function ExportGradeCardPanel() {
             <button
               type="button"
               onClick={applyFilters}
-              disabled={
-                !yearId || draftClassId <= 0 || draftSectionId <= 0
-              }
+              disabled={!yearId || draftClassId <= 0 || draftSectionId <= 0}
               className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Search aria-hidden className="h-4 w-4" />
@@ -244,113 +248,157 @@ export function ExportGradeCardPanel() {
         ) : null}
       </div>
 
-      <article className="overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-stone-100 bg-stone-50/80">
-              <tr>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                  #
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                  Student
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                  Class
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                  Section
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                  Year
-                </th>
-                <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {!filtersApplied ? (
+      <div
+        role="tablist"
+        aria-label="Export mode"
+        className="inline-flex rounded-xl border border-border bg-white p-1"
+      >
+        {(
+          [
+            ["cards", "Grade cards"],
+            ["report", "Class Grade Report"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            onClick={() => setMode(value)}
+            className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium ${
+              mode === value
+                ? "bg-primary text-on-primary"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "report" ? (
+        canLoadStudents && yearId ? (
+          <ClassGradeReportView
+            key={`${yearId}-${appliedClassId}-${appliedSectionId}`}
+            yearId={yearId}
+            classId={appliedClassId}
+            sectionId={appliedSectionId}
+          />
+        ) : (
+          <p className="rounded-2xl border border-border bg-white p-8 text-center text-sm text-muted">
+            Select a class and section, then search to open the class grade
+            report.
+          </p>
+        )
+      ) : (
+        <article className="overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="border-b border-stone-100 bg-stone-50/80">
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-10 text-center text-sm text-muted"
-                  >
-                    Select class and section, then click Search.
-                  </td>
+                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    #
+                  </th>
+                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    Student
+                  </th>
+                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    Class
+                  </th>
+                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    Section
+                  </th>
+                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    Year
+                  </th>
+                  <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-muted">
+                    Actions
+                  </th>
                 </tr>
-              ) : isLoading ? (
-                <TableLoadingRow colSpan={6} label="Loading students" />
-              ) : error ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-10 text-center text-sm text-red-600"
-                    role="alert"
-                  >
-                    {getApiErrorMessage(error, "Could not load students")}
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-10 text-center text-sm text-muted"
-                  >
-                    No students found for this section.
-                  </td>
-                </tr>
-              ) : (
-                items.map((item, index) => (
-                  <tr
-                    key={item.id}
-                    className={`border-b border-stone-100 last:border-b-0 odd:bg-white even:bg-primary-soft/50 ${isFetching ? "opacity-70" : ""}`}
-                  >
-                    <td className="whitespace-nowrap px-5 py-4 font-semibold text-foreground">
-                      {(page - 1) * PAGE_SIZE + index + 1}
-                    </td>
-                    <td className="px-5 py-4 font-medium text-foreground">
-                      {item.studentName}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-foreground">
-                      {item.className}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-foreground">
-                      {item.sectionTitle}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-foreground">
-                      {item.yearTitle}
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end">
-                        <Link
-                          href={buildOpenGradeHref(item)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-10 cursor-pointer items-center rounded-lg bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover"
-                        >
-                          Open grade
-                        </Link>
-                      </div>
+              </thead>
+              <tbody>
+                {!filtersApplied ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-10 text-center text-sm text-muted"
+                    >
+                      Select class and section, then click Search.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : isLoading ? (
+                  <TableLoadingRow colSpan={6} label="Loading students" />
+                ) : error ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-10 text-center text-sm text-red-600"
+                      role="alert"
+                    >
+                      {getApiErrorMessage(error, "Could not load students")}
+                    </td>
+                  </tr>
+                ) : items.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-10 text-center text-sm text-muted"
+                    >
+                      No students found for this section.
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((item, index) => (
+                    <tr
+                      key={item.id}
+                      className={`border-b border-stone-100 last:border-b-0 odd:bg-white even:bg-primary-soft/50 ${isFetching ? "opacity-70" : ""}`}
+                    >
+                      <td className="whitespace-nowrap px-5 py-4 font-semibold text-foreground">
+                        {(page - 1) * PAGE_SIZE + index + 1}
+                      </td>
+                      <td className="px-5 py-4 font-medium text-foreground">
+                        {item.studentName}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-foreground">
+                        {item.className}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-foreground">
+                        {item.sectionTitle}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4 text-foreground">
+                        {item.yearTitle}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex justify-end">
+                          <Link
+                            href={buildOpenGradeHref(item)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-10 cursor-pointer items-center rounded-lg bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover"
+                          >
+                            Open grade
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-        {canLoadStudents && pagination && totalPages > 0 ? (
-          <TablePagination
-            page={page}
-            totalPages={totalPages}
-            total={pagination.total}
-            label="students"
-            disabled={isFetching}
-            onPageChange={(next) => setPage(next)}
-          />
-        ) : null}
-      </article>
+          {canLoadStudents && pagination && totalPages > 0 ? (
+            <TablePagination
+              page={page}
+              totalPages={totalPages}
+              total={pagination.total}
+              label="students"
+              disabled={isFetching}
+              onPageChange={(next) => setPage(next)}
+            />
+          ) : null}
+        </article>
+      )}
     </div>
   );
 }

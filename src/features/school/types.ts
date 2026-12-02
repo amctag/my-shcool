@@ -2211,3 +2211,87 @@ export type DashboardRegistrationWithInvoice = {
   registrationId: number;
   invoice: DashboardInvoice;
 };
+
+export type ClassGradeReportResult = "passed" | "failed" | "incomplete";
+
+export type ClassGradeReportAssessment = {
+  gradeTypeId: number;
+  title: string;
+  isCalculated: boolean;
+};
+
+export type ClassGradeReportPeriod = ClassGradeReportAssessment & {
+  assessments: ClassGradeReportAssessment[];
+};
+
+export type ClassGradeReportCourse = {
+  classCourseId: number;
+  courseId: number;
+  courseTitle: string;
+  coefficient: number;
+  parentClassCourseId: number | null;
+  isParent: boolean;
+  componentAllocationIncomplete: boolean;
+};
+
+export type ClassGradeReportCell = {
+  score: number | null;
+  maxGrade: number | null;
+  display: string | null;
+  calculated: boolean;
+  incomplete: boolean;
+};
+
+export type ClassGradeReportStudent = {
+  registrationId: number;
+  studentId: number;
+  studentName: string;
+  /** Keyed by Course.id. */
+  cells: Record<string, ClassGradeReportCell>;
+  marksSum: number | null;
+  scaledAverage: number | null;
+  displayAverage: string | null;
+  result: ClassGradeReportResult;
+  appreciation: string | null;
+  rank: number | null;
+  hasHierarchyConflict: boolean;
+};
+
+export type ClassGradeReportResponse = {
+  school: { id: number; name: string; logo: string | null };
+  year: { id: number; title: string };
+  class: { id: number; name: string };
+  section: { id: number; title: string };
+  gradeForm: {
+    id: number;
+    title: string;
+    direction: string;
+    gradeFormatId: number;
+    average: number;
+    minimum: number;
+  } | null;
+  periods: ClassGradeReportPeriod[];
+  selected: {
+    gradeTypeId: number;
+    title: string;
+    periodGradeTypeId: number;
+    periodTitle: string;
+  } | null;
+  courses: ClassGradeReportCourse[];
+  coefficientsTotal: number;
+  students: ClassGradeReportStudent[];
+  summary: {
+    totalStudents: number;
+    passed: number;
+    failed: number;
+    incomplete: number;
+    passRate: number | null;
+  };
+};
+
+export type ClassGradeReportQuery = {
+  classId: number;
+  sectionId: number;
+  yearId?: number;
+  gradeTypeId?: number;
+};

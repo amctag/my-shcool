@@ -1,6 +1,8 @@
 import { baseApi } from "@/store/api/baseApi";
 import { toQueryString } from "@/lib/toQueryString";
 import type {
+  ClassGradeReportQuery,
+  ClassGradeReportResponse,
   DashboardGradeByCourseCandidates,
   DashboardGradeByCourseDetail,
   DashboardGradeCardQuery,
@@ -41,6 +43,20 @@ export const gradesApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, { registrationId }) => [
         { type: "DashboardGrades", id: `GRADE_CARD_${registrationId}` },
       ],
+    }),
+    /** Internal class-wide report for one assessment (School Admin only). */
+    getClassGradeReport: builder.query<
+      ClassGradeReportResponse,
+      ClassGradeReportQuery
+    >({
+      query: ({ classId, sectionId, yearId, gradeTypeId }) =>
+        `/dashboard/grades/class-report${toQueryString({
+          classId,
+          sectionId,
+          yearId,
+          gradeTypeId,
+        })}`,
+      providesTags: [{ type: "DashboardGrades", id: "CLASS_REPORT" }],
     }),
     getGradesByCourse: builder.query<
       DashboardGradesByCourseResponse,
@@ -149,6 +165,7 @@ export const gradesApi = baseApi.injectEndpoints({
 export const {
   useGetDashboardGradeTypesListQuery,
   useGetGradeCardQuery,
+  useGetClassGradeReportQuery,
   useLazyGetGradeCardQuery,
   useGetGradesByCourseQuery,
   useGetGradeByCourseQuery,
