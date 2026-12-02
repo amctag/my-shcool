@@ -107,6 +107,7 @@ test("passes backend grade-type totals and averages through unchanged", () => {
       max: 200,
       displayAverage: "15.20",
       result: "passed",
+      rank: null,
     },
   ]);
 });

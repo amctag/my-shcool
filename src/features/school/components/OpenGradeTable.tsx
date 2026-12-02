@@ -15,6 +15,7 @@ import {
 } from "@/features/school/types";
 import {
   GRADE_CARD_RESULT_LABELS,
+  applyLabelOverrides,
   buildGradeCardGroups,
   buildGradeCardRows,
   buildGradeCardTypeViews,
@@ -30,7 +31,15 @@ import {
   type GradeCardResult,
   type GradeCardTypeView,
 } from "@/features/school/gradeCardPresentation";
+import {
+  EXTRA_CARD_LABELS,
+  cardStyleVariables,
+  visibilityOf,
+  type GradeCardPresentation,
+  type GradeCardVisibility,
+} from "@/features/school/gradeCardSettings";
 import { useAppSelector } from "@/store/hooks";
+import { GradeCardFooter, GradeCardSchoolHeader } from "./GradeCardBranding";
 import "./grade-card-document.css";
 
 type OpenGradeTableProps = {
@@ -56,7 +65,7 @@ function getCellDisplay(
   return cell?.display ?? "";
 }
 
-type GradeCardLabels = ReturnType<typeof gradeCardLabels>;
+type GradeCardLabels = ReturnType<typeof resolveCardLabels>;
 
 function IncompleteMark({ labels }: { labels: GradeCardLabels }) {
   return (
@@ -77,7 +86,71 @@ type TableProps = {
   cells: Record<string, DashboardGradeCardCell>;
   averageScale: number;
   coefficientsTotal: number;
+  summary: SummaryLine[];
 };
+
+type SummaryKey = "marksSum" | "average" | "result" | "rank" | "appreciation";
+type SummaryLine = { key: SummaryKey; label: string };
+
+/**
+ * Summary lines in their fixed order (marks sum → average → result, then rank
+ * and appreciation), filtered by the year's visibility settings. Hiding a
+ * line only hides it on paper; the values are calculated the same way.
+ */
+function summaryLines(
+  labels: GradeCardLabels,
+  visibility: GradeCardVisibility,
+  letterFormat: boolean,
+  hasRanks: boolean,
+): SummaryLine[] {
+  const lines: SummaryLine[] = [];
+  if (visibility.totalGrades) lines.push({ key: "marksSum", label: labels.marksSum });
+  if (visibility.average) lines.push({ key: "average", label: labels.scaledAverage });
+  if (visibility.result) lines.push({ key: "result", label: labels.result });
+  if (visibility.ranking && hasRanks) lines.push({ key: "rank", label: labels.ranking });
+  // Appreciation exists only for letter-grade forms (the letter average).
+  if (visibility.appreciation && letterFormat) {
+    lines.push({ key: "appreciation", label: labels.appreciation });
+  }
+  return lines;
+}
+
+function SummaryValue({
+  line,
+  type,
+  labels,
+}: {
+  line: SummaryLine;
+  type: GradeCardTypeView;
+  labels: GradeCardLabels;
+}) {
+  switch (line.key) {
+    case "marksSum":
+      return <>{formatScoreValue(type.marksSum)}</>;
+    case "average":
+      return <>{type.displayAverage ?? ""}</>;
+    case "result":
+      return <ResultValue result={type.result} labels={labels} />;
+    case "rank":
+      return <>{type.rank ?? ""}</>;
+    case "appreciation":
+      return <>{type.result === "incomplete" ? "" : (type.displayAverage ?? "")}</>;
+  }
+}
+
+function summaryMax(
+  line: SummaryLine,
+  coefficientsTotal: number,
+  averageScale: number,
+): string {
+  if (line.key === "marksSum" && coefficientsTotal > 0) {
+    return formatMarkValue(coefficientsTotal);
+  }
+  if (line.key === "average" && averageScale > 0) {
+    return formatMarkValue(averageScale);
+  }
+  return "";
+}
 
 /** Row/column classes for components, subtotal parents and standalones. */
 function courseRoleClass(row: GradeCardCourseRow): string {
@@ -127,11 +200,12 @@ function GradeCardTableCourseOnTop({
   cells,
   averageScale,
   coefficientsTotal,
+  summary,
 }: TableProps) {
   const hasCourses = rows.length > 0;
   // Transposed layout: grade types are rows, so the summary block (marks sum,
   // average, result) is laid out as the trailing columns in that order.
-  const summaryColumns = 3;
+  const summaryColumns = summary.length;
   const columnCount =
     2 + Math.max(rows.length, 1) + (hasCourses ? summaryColumns : 0);
   const gradeTypeIds = typeViews.map((type) => type.gradeTypeId);
@@ -156,9 +230,11 @@ function GradeCardTableCourseOnTop({
                   />
                 </th>
               ))}
-              <th className="course-cell summary-col">{labels.marksSum}</th>
-              <th className="course-cell summary-col">{labels.scaledAverage}</th>
-              <th className="course-cell summary-col">{labels.result}</th>
+              {summary.map((line) => (
+                <th key={line.key} className="course-cell summary-col">
+                  {line.label}
+                </th>
+              ))}
             </>
           ) : (
             <th>—</th>
@@ -179,17 +255,11 @@ function GradeCardTableCourseOnTop({
                   {formatMarkValue(row.course.coefficient)}
                 </th>
               ))}
-              <th className="max-mark-cell summary-col">
-                {coefficientsTotal > 0
-                  ? formatMarkValue(coefficientsTotal)
-                  : labels.emptyGrade}
-              </th>
-              <th className="max-mark-cell summary-col">
-                {averageScale > 0
-                  ? formatMarkValue(averageScale)
-                  : labels.emptyGrade}
-              </th>
-              <th className="max-mark-cell summary-col">{labels.emptyGrade}</th>
+              {summary.map((line) => (
+                <th key={line.key} className="max-mark-cell summary-col">
+                  {summaryMax(line, coefficientsTotal, averageScale)}
+                </th>
+              ))}
             </>
           ) : (
             <th>—</th>
@@ -226,15 +296,11 @@ function GradeCardTableCourseOnTop({
                   )}
                 </td>
               ))}
-              <td className="grade-cell summary-col">
-                {formatScoreValue(gradeType.marksSum)}
-              </td>
-              <td className="grade-cell summary-col">
-                {gradeType.displayAverage ?? ""}
-              </td>
-              <td className="grade-cell summary-col">
-                <ResultValue result={gradeType.result} labels={labels} />
-              </td>
+              {summary.map((line) => (
+                <td key={line.key} className="grade-cell summary-col">
+                  <SummaryValue line={line} type={gradeType} labels={labels} />
+                </td>
+              ))}
             </tr>
           ))
         )}
@@ -250,6 +316,7 @@ function GradeCardTableGradeOnTop({
   cells,
   averageScale,
   coefficientsTotal,
+  summary,
 }: TableProps) {
   const gradeTypeColumns = Math.max(typeViews.length, 1);
   const columnCount = 2 + gradeTypeColumns;
@@ -304,7 +371,9 @@ function GradeCardTableGradeOnTop({
               {group.rows.map((row) => (
                 <tr
                   key={row.course.classCourseId}
-                  className={`grade-card-row ${courseRoleClass(row)}`}
+                  className={`grade-card-row ${courseRoleClass(row)} ${
+                    rows.indexOf(row) % 2 === 1 ? "grade-card-row--alt" : ""
+                  }`}
                 >
                   <td className="course-cell">
                     <CourseTitle
@@ -326,38 +395,68 @@ function GradeCardTableGradeOnTop({
             </tbody>
           ))}
           {/* Marks sum, Average and Result always stay together, in this order. */}
-          <tbody className="grade-card-summary">
-            <tr className="summary-row">
-              <td className="course-cell">{labels.marksSum}</td>
-              <td className="max-mark-cell">
-                {coefficientsTotal > 0
-                  ? formatMarkValue(coefficientsTotal)
-                  : labels.emptyGrade}
-              </td>
-              {typeCells((type) => formatScoreValue(type.marksSum), "sum")}
-            </tr>
-            <tr className="summary-row">
-              <td className="course-cell">{labels.scaledAverage}</td>
-              <td className="max-mark-cell">
-                {averageScale > 0
-                  ? formatMarkValue(averageScale)
-                  : labels.emptyGrade}
-              </td>
-              {typeCells((type) => type.displayAverage ?? "", "avg")}
-            </tr>
-            <tr className="summary-row summary-row--result">
-              <td className="course-cell">{labels.result}</td>
-              <td className="max-mark-cell">{labels.emptyGrade}</td>
-              {typeCells(
-                (type) => <ResultValue result={type.result} labels={labels} />,
-                "result",
-              )}
-            </tr>
-          </tbody>
+          {summary.length > 0 ? (
+            <tbody className="grade-card-summary">
+              {summary.map((line) => (
+                <tr
+                  key={line.key}
+                  className={`summary-row ${
+                    line.key === "result" ? "summary-row--result" : ""
+                  }`}
+                >
+                  <td className="course-cell">{line.label}</td>
+                  <td className="max-mark-cell">
+                    {summaryMax(line, coefficientsTotal, averageScale)}
+                  </td>
+                  {typeCells(
+                    (type) => (
+                      <SummaryValue line={line} type={type} labels={labels} />
+                    ),
+                    line.key,
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          ) : null}
         </>
       )}
     </>
   );
+}
+
+/**
+ * Built-in labels in the card language, then the year's custom labels on
+ * top (empty custom label = built-in). Result labels only rename the
+ * backend's passed/failed/incomplete result.
+ */
+function resolveCardLabels(
+  locale: GradeCardLocale,
+  settings: GradeCardPresentation | null | undefined,
+) {
+  const builtIn = { ...gradeCardLabels(locale), ...EXTRA_CARD_LABELS[locale] };
+  const labels = applyLabelOverrides(builtIn, settings?.labels, {
+    studentName: "studentName",
+    studentNumber: "studentNumber",
+    classSection: "classSection",
+    academicYear: "academicYear",
+    issueDate: "exportDate",
+    course: "courses",
+    maxMark: "maxGrade",
+    marksSum: "totalGrades",
+    scaledAverage: "average",
+    ranking: "ranking",
+    appreciation: "appreciation",
+    result: "result",
+    passed: "passed",
+    failed: "failed",
+    incomplete: "incomplete",
+    notice: "notice",
+    absenceDays: "absenceDays",
+    schoolSignature: "schoolSignature",
+    parentSignature: "parentSignature",
+  });
+  const title = settings?.header.cardTitle.trim();
+  return title ? { ...labels, title } : labels;
 }
 
 function gradeCardLabels(locale: GradeCardLocale) {
@@ -448,24 +547,69 @@ function usePreferredLanguage(): string {
   );
 }
 
+type MetaItem = { key: string; label: string | null; value: string };
+
+/**
+ * Student details row. A label can be hidden while its value stays (e.g.
+ * the student name); the export date and student number hide entirely.
+ */
+function metaItems(
+  labels: GradeCardLabels,
+  visibility: GradeCardVisibility,
+  student: DashboardGradeCardResponse["student"],
+  issueDate: string,
+): MetaItem[] {
+  const items: MetaItem[] = [
+    {
+      key: "student",
+      label: visibility.studentNameLabel ? labels.studentName : null,
+      value: student.studentName,
+    },
+    {
+      key: "year",
+      label: visibility.academicYearLabel ? labels.academicYear : null,
+      value: student.yearTitle,
+    },
+    {
+      key: "class",
+      label: visibility.classSectionLabel ? labels.classSection : null,
+      value: `${student.className}/${student.sectionTitle}`,
+    },
+  ];
+  if (visibility.studentNumber) {
+    items.push({
+      key: "number",
+      label: labels.studentNumber,
+      value: String(student.studentId),
+    });
+  }
+  if (visibility.exportDate) {
+    items.push({ key: "date", label: labels.issueDate, value: issueDate });
+  }
+  return items;
+}
+
 export function GradeCardDocument({
   data,
   showConflictWarnings = true,
+  settingsOverride,
 }: {
   data: DashboardGradeCardResponse;
   showConflictWarnings?: boolean;
+  /** Live preview: unsaved settings drawn over the card's own settings. */
+  settingsOverride?: GradeCardPresentation;
 }) {
   const issueDate = formatIssueDate(new Date());
   const { student, gradeForm, courses, gradeTypes } = data;
+  const settings = settingsOverride ?? data.cardSettings;
+  const visibility = visibilityOf(settings);
   const cells = data.cells ?? {};
   const textDirection = gradeForm?.direction === "rtl" ? "rtl" : "ltr";
-  const isRtl = textDirection === "rtl";
   const preferredLanguage = usePreferredLanguage();
   const locale = resolveGradeCardLocale(textDirection, preferredLanguage);
-  const labels = gradeCardLabels(locale);
+  const labels = resolveCardLabels(locale, settings);
   const tableFormat = resolveGradeFormTableFormat(gradeForm?.tableFormat);
   const courseOnTop = tableFormat === GRADE_FORM_TABLE_FORMAT.courseOnTop;
-  const classSectionLabel = `${student.className}/${student.sectionTitle}`;
   const averageScale = Number(gradeForm?.average ?? 0);
   const rows = buildGradeCardRows(courses);
   const coefficientsTotal = gradeCardMaxTotal(rows, data.coefficientsTotal);
@@ -473,25 +617,40 @@ export function GradeCardDocument({
   const incompleteParents = hasIncompleteParent(rows);
   const allocationIncomplete = hasAllocationIncompleteParent(rows);
   const conflictWarnings = data.conflictWarnings ?? [];
+  const summary = summaryLines(
+    labels,
+    visibility,
+    Number(gradeForm?.gradeFormatId ?? 1) === 2,
+    gradeTypes.some((type) => type.rank !== undefined),
+  );
+  const meta = metaItems(labels, visibility, student, issueDate);
 
   return (
     <article
       dir={textDirection}
       lang={locale}
       className={`grade-card-document grade-card-document--${textDirection} grade-card-document--${tableFormat}`}
+      style={cardStyleVariables(settings, gradeForm?.gradeBackground)}
     >
+      <GradeCardSchoolHeader settings={settings} />
+
       <header className="grade-card-header">
         <h1 className="grade-card-title">{labels.title}</h1>
-        <div className="grade-card-meta">
-          <span className="grade-card-meta-label">{labels.studentName}</span>
-          <span className="grade-card-meta-value">{student.studentName}</span>
-          <span className="grade-card-meta-label">{labels.academicYear}</span>
-          <span className="grade-card-meta-value">{student.yearTitle}</span>
-          <span className="grade-card-meta-label">{labels.classSection}</span>
-          <span className="grade-card-meta-value">{classSectionLabel}</span>
-          <span className="grade-card-meta-label">{labels.issueDate}</span>
-          <span className="grade-card-meta-value">{issueDate}</span>
-        </div>
+        <dl className="grade-card-meta">
+          {meta.map((item) => (
+            <div
+              key={item.key}
+              className={`grade-card-meta-item ${
+                item.label ? "" : "grade-card-meta-item--value-only"
+              }`}
+            >
+              {item.label ? (
+                <dt className="grade-card-meta-label">{item.label}</dt>
+              ) : null}
+              <dd className="grade-card-meta-value">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
       </header>
 
       {showConflictWarnings && conflictWarnings.length > 0 ? (
@@ -524,6 +683,7 @@ export function GradeCardDocument({
               cells={cells}
               averageScale={averageScale}
               coefficientsTotal={coefficientsTotal}
+              summary={summary}
             />
           ) : (
             <GradeCardTableGradeOnTop
@@ -533,6 +693,7 @@ export function GradeCardDocument({
               cells={cells}
               averageScale={averageScale}
               coefficientsTotal={coefficientsTotal}
+              summary={summary}
             />
           )}
         </table>
@@ -550,6 +711,12 @@ export function GradeCardDocument({
       {gradeForm && !courseOnTop && typeViews.length === 0 && rows.length > 0 ? (
         <p className="grade-card-message">{labels.noDetails}</p>
       ) : null}
+
+      <GradeCardFooter
+        settings={settings}
+        labels={labels}
+        absenceDays={data.absenceDays}
+      />
     </article>
   );
 }

@@ -1,0 +1,194 @@
+/* ---------------------------------------------------------------------- */
+/* School header and footer from Grade Card Settings. Shared by the        */
+/* individual card, bulk printing, the parent card and the class report    */
+/* (which defines the same --gc-* custom properties).                      */
+/* ---------------------------------------------------------------------- */
+.gc-school-header {
+  margin-bottom: 0.6rem;
+  color: var(--gc-text, #000000);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.gc-school-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gc-school-side--left {
+  text-align: left;
+}
+
+.gc-school-side--right {
+  text-align: right;
+}
+
+.gc-school-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.gc-school-center .gc-school-side {
+  text-align: center;
+}
+
+.gc-school-logo-cell {
+  display: flex;
+  justify-content: center;
+}
+
+.gc-school-logo {
+  display: block;
+  height: var(--gc-logo-size, 72px);
+  max-width: calc(var(--gc-logo-size, 72px) * 2.5);
+  width: auto;
+  object-fit: contain;
+}
+
+.gc-school-name {
+  margin: 0;
+  font-size: calc(1rem * var(--gc-font-scale, 1));
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gc-school-line {
+  margin: 0.1rem 0 0;
+  font-size: calc(0.8rem * var(--gc-font-scale, 1));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gc-school-slogan {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  font-size: calc(0.85rem * var(--gc-font-scale, 1));
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gc-card-footer {
+  margin-top: 0.75rem;
+  color: var(--gc-text, #000000);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.gc-card-remarks {
+  border: 1px solid var(--gc-border, #000000);
+}
+
+.gc-card-remark {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+}
+
+.gc-card-remark + .gc-card-remark {
+  border-top: 1px solid var(--gc-border, #000000);
+}
+
+.gc-card-remark-label {
+  padding: 0.45rem 0.85rem;
+  background: var(--gc-info-bg, #8ecdb3);
+  font-weight: 700;
+  font-size: calc(0.82rem * var(--gc-font-scale, 1));
+  border-inline-end: 1px solid var(--gc-border, #000000);
+}
+
+.gc-card-remark-value {
+  padding: 0.45rem 0.85rem;
+  font-size: calc(0.85rem * var(--gc-font-scale, 1));
+  font-weight: 700;
+}
+
+/* Blank lines for a handwritten notice. */
+.gc-card-remark-blank {
+  min-height: 3.2rem;
+}
+
+.gc-card-signatures {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-top: 0.9rem;
+}
+
+.gc-card-signature {
+  flex: 1;
+  max-width: 45%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.gc-card-signature-label {
+  font-weight: 700;
+  font-size: calc(0.85rem * var(--gc-font-scale, 1));
+}
+
+.gc-card-signature-box {
+  display: block;
+  min-height: 2.2rem;
+  border-bottom: 1px solid var(--gc-border, #000000);
+}
+
+.gc-card-signatures--boxed .gc-card-signature-box {
+  min-height: 3.6rem;
+  border: 1px solid var(--gc-border, #000000);
+}
+
+.gc-card-footer-text {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: calc(0.8rem * var(--gc-font-scale, 1));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .gc-school-header {
+    margin-bottom: 3mm;
+  }
+
+  .gc-school-logo {
+    max-height: 30mm;
+  }
+
+  .gc-school-name {
+    font-size: calc(11pt * var(--gc-font-scale, 1));
+  }
+
+  .gc-school-line,
+  .gc-card-footer-text {
+    font-size: calc(8pt * var(--gc-font-scale, 1));
+  }
+
+  .gc-school-slogan {
+    font-size: calc(8.5pt * var(--gc-font-scale, 1));
+  }
+
+  .gc-card-footer {
+    margin-top: 4mm;
+  }
+
+  .gc-card-remark-label,
+  .gc-card-remark-value,
+  .gc-card-signature-label {
+    font-size: calc(8.5pt * var(--gc-font-scale, 1));
+  }
+
+  .gc-card-remark-blank {
+    min-height: 14mm;
+  }
+
+  .gc-card-signatures--boxed .gc-card-signature-box {
+    min-height: 16mm;
+  }
+}

@@ -1,3 +1,5 @@
+import type { GradeCardPresentation } from "./gradeCardSettings";
+
 export type DashboardParent = {
   id: number;
   personId: number | null;
@@ -1137,6 +1139,8 @@ export type DashboardGradeCardResponse = {
     gradeFormatId: number;
     average: number;
     minimum: number;
+    /** Validated hex colour or null; fallback card colour. */
+    gradeBackground?: string | null;
   } | null;
   courses: Array<{
     classCourseId: number;
@@ -1162,9 +1166,16 @@ export type DashboardGradeCardResponse = {
     scaledAverage?: number | null;
     passed?: boolean | null;
     displayAverage?: string | null;
+    /** Section rank (1, 2, 2, 4); present only when the settings show ranking. */
+    rank?: number | null;
+    rankedCount?: number;
   }>;
   cells: Record<string, DashboardGradeCardCell>;
   coefficientsTotal?: number;
+  /** Presentation settings of the card's academic year (display only). */
+  cardSettings?: GradeCardPresentation;
+  /** Present only when the settings show absence days; null = no reliable source. */
+  absenceDays?: number | null;
 };
 
 export function gradeCardCellKey(
@@ -2269,7 +2280,10 @@ export type ClassGradeReportResponse = {
     gradeFormatId: number;
     average: number;
     minimum: number;
+    gradeBackground?: string | null;
   } | null;
+  /** Grade card settings of the section's academic year (display only). */
+  cardSettings?: GradeCardPresentation;
   periods: ClassGradeReportPeriod[];
   selected: {
     gradeTypeId: number;

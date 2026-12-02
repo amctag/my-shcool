@@ -28,6 +28,7 @@ import {
   ListOrdered,
   FileSpreadsheet,
   FileDown,
+  SlidersHorizontal,
   Settings,
   Shield,
 } from "lucide-react";
@@ -113,6 +114,11 @@ export const navGroups: NavGroup[] = [
             href: "/grade-forms",
             label: "Grade form",
             icon: FileSpreadsheet,
+          },
+          {
+            href: "/grade-card-settings",
+            label: "Grade card settings",
+            icon: SlidersHorizontal,
           },
           {
             href: "/export-grade-card",

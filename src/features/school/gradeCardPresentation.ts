@@ -13,6 +13,11 @@ import type {
   ClassGradeReportResult,
   ClassGradeReportStudent,
 } from "./types";
+import type {
+  GradeCardLabelKey,
+  GradeCardLabels,
+  GradeCardPresentation,
+} from "./gradeCardSettings";
 
 export type GradeCardCourseLike = {
   classCourseId: number;
@@ -37,6 +42,7 @@ export type GradeCardGradeTypeLike = {
   marksSum?: number | null;
   scaledAverage?: number | null;
   displayAverage?: string | null;
+  rank?: number | null;
 };
 
 export type GradeCardCourseRow = {
@@ -192,6 +198,8 @@ export type GradeCardTypeView = {
   max: number;
   displayAverage: string | null;
   result: GradeCardResult;
+  /** Section rank from the backend; present only when ranking is shown. */
+  rank: number | null;
 };
 
 /**
@@ -211,6 +219,7 @@ export function buildGradeCardTypeViews(
     max,
     displayAverage: type.displayAverage ?? null,
     result: gradeTypeResult(type),
+    rank: type.rank ?? null,
   }));
 }
 
@@ -629,10 +638,87 @@ export const CLASS_REPORT_LABELS: Record<
   },
 };
 
+/**
+ * Applies custom labels over a renderer's built-in labels. `mapping` names
+ * which setting replaces which built-in key; empty settings keep the
+ * built-in (language-specific) wording.
+ */
+export function applyLabelOverrides<T extends Record<string, string>>(
+  builtIn: T,
+  labels: Partial<GradeCardLabels> | null | undefined,
+  mapping: Partial<Record<keyof T, GradeCardLabelKey>>,
+): T {
+  if (!labels) {
+    return builtIn;
+  }
+  const result: Record<string, string> = { ...builtIn };
+  for (const [target, source] of Object.entries(mapping) as Array<
+    [string, GradeCardLabelKey]
+  >) {
+    const custom = labels[source]?.trim();
+    if (custom) {
+      result[target] = custom;
+    }
+  }
+  return result as T;
+}
+
 export type ClassReportLabels = (typeof CLASS_REPORT_LABELS)["en"];
+
+/** Class report labels in the report language, with the year's custom labels. */
+export function classReportLabels(
+  locale: GradeCardLocale,
+  settings: GradeCardPresentation | null | undefined,
+): ClassReportLabels {
+  return applyLabelOverrides(CLASS_REPORT_LABELS[locale], settings?.labels, {
+    studentId: "studentNumber",
+    student: "studentName",
+    academicYear: "academicYear",
+    maxMark: "maxGrade",
+    total: "totalGrades",
+    average: "average",
+    result: "result",
+    appreciation: "appreciation",
+    rank: "ranking",
+    passed: "passed",
+    failed: "failed",
+    incomplete: "incomplete",
+  });
+}
 
 export function hasAppreciation(report: ClassGradeReportResponse): boolean {
   return report.students.some((student) => student.appreciation != null);
+}
+
+export type ClassReportSummaryColumn =
+  | "total"
+  | "average"
+  | "result"
+  | "appreciation"
+  | "rank";
+
+/**
+ * Summary columns of the class report. Until settings are saved for the
+ * year the report keeps its original columns (rank always, appreciation for
+ * letter-grade forms); saved settings decide which ones are shown. Hiding a
+ * column never changes how the values are calculated.
+ */
+export function classReportSummaryColumns(
+  report: ClassGradeReportResponse,
+): ClassReportSummaryColumn[] {
+  const appreciation = hasAppreciation(report);
+  const settings = report.cardSettings;
+  if (!settings || settings.source !== "saved") {
+    return ["total", "average", "result", ...(appreciation ? (["appreciation"] as const) : []), "rank"];
+  }
+  const visible = settings.visibility;
+  const columns: ClassReportSummaryColumn[] = [];
+  if (visible.totalGrades) columns.push("total");
+  if (visible.average) columns.push("average");
+  if (visible.result) columns.push("result");
+  if (visible.appreciation && appreciation) columns.push("appreciation");
+  if (visible.ranking) columns.push("rank");
+  return columns;
 }
 
 export type SheetCell = string | number | null;
@@ -650,12 +736,21 @@ export function buildClassReportSheet(
   labels: ClassReportLabels,
 ): { rows: SheetCell[][]; merges: SheetMerge[] } {
   const columns = reportColumns(report.courses);
-  const withAppreciation = hasAppreciation(report);
+  const summary = classReportSummaryColumns(report);
   const rows: SheetCell[][] = [];
   const merges: SheetMerge[] = [];
+  const header = report.cardSettings?.header;
+  const showSchool = report.cardSettings?.visibility.schoolInfo ?? true;
+  const schoolNames = showSchool
+    ? [header?.leftSchoolName, header?.rightSchoolName]
+        .map((name) => name?.trim())
+        .filter((name): name is string => Boolean(name))
+    : [];
 
   rows.push([labels.title]);
-  rows.push([`${labels.school}: ${report.school.name}`]);
+  rows.push([
+    `${labels.school}: ${schoolNames.length > 0 ? schoolNames.join(" — ") : report.school.name}`,
+  ]);
   rows.push([
     `${labels.academicYear}: ${report.year.title}`,
     `${labels.className}: ${report.class.name}`,
@@ -669,13 +764,14 @@ export function buildClassReportSheet(
 
   const top = rows.length;
   const fixed = [labels.studentId, labels.student];
-  const tail = [
-    labels.total,
-    labels.average,
-    labels.result,
-    ...(withAppreciation ? [labels.appreciation] : []),
-    labels.rank,
-  ];
+  const summaryTitle: Record<ClassReportSummaryColumn, string> = {
+    total: labels.total,
+    average: labels.average,
+    result: labels.result,
+    appreciation: labels.appreciation,
+    rank: labels.rank,
+  };
+  const tail = summary.map((column) => summaryTitle[column]);
   const groupRow: SheetCell[] = [...fixed];
   const titleRow: SheetCell[] = [...fixed];
   const maxRow: SheetCell[] = [null, labels.maxMark];
@@ -692,11 +788,13 @@ export function buildClassReportSheet(
   groupRow.push(...tail);
   titleRow.push(...tail);
   maxRow.push(
-    report.coefficientsTotal,
-    report.gradeForm?.average ?? null,
-    null,
-    ...(withAppreciation ? [null] : []),
-    null,
+    ...summary.map((column) =>
+      column === "total"
+        ? report.coefficientsTotal
+        : column === "average"
+          ? (report.gradeForm?.average ?? null)
+          : null,
+    ),
   );
   rows.push(groupRow, titleRow, maxRow);
 
@@ -736,11 +834,20 @@ export function buildClassReportSheet(
         const cell = student.cells[String(column.course.courseId)];
         return cell?.score ?? null;
       }),
-      student.marksSum,
-      student.scaledAverage,
-      labels[student.result],
-      ...(withAppreciation ? [student.appreciation] : []),
-      student.rank,
+      ...summary.map((column): SheetCell => {
+        switch (column) {
+          case "total":
+            return student.marksSum;
+          case "average":
+            return student.scaledAverage;
+          case "result":
+            return labels[student.result];
+          case "appreciation":
+            return student.appreciation;
+          case "rank":
+            return student.rank;
+        }
+      }),
     ]);
   }
   return { rows, merges };

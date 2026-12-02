@@ -32,7 +32,7 @@
   border-radius: 0.5rem;
   background: #ffffff;
   color: #1f2937;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--gc-font-scale, 1));
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -43,10 +43,17 @@
   background: #f3f4f6;
 }
 
+/* Colours come from the year's Grade Card Settings as validated hex custom
+   properties (--gc-*), set inline on the card; each falls back to the Grade
+   Form background (resolved in JS) and then to the original palette here. */
 .grade-card-document {
-  --grade-card-teal: #8ecdb3;
-  --grade-card-teal-dark: #6eb89a;
-  --grade-card-border: #000000;
+  --grade-card-teal: var(--gc-course-bg, #8ecdb3);
+  --grade-card-head: var(--gc-header-bg, #8ecdb3);
+  --grade-card-info: var(--gc-info-bg, #8ecdb3);
+  --grade-card-teal-dark: var(--gc-total-bg, #6eb89a);
+  --grade-card-text: var(--gc-text, #000000);
+  --grade-card-head-text: var(--gc-header-text, var(--grade-card-text));
+  --grade-card-border: var(--gc-border, #000000);
   --grade-card-border-line: 1px solid var(--grade-card-border);
 
   display: flex;
@@ -59,7 +66,7 @@
   border: none;
   border-radius: 0;
   background: #ffffff;
-  color: #000000;
+  color: var(--grade-card-text);
   box-shadow: none;
   font-family: Arial, Tahoma, "Segoe UI", sans-serif;
   box-sizing: border-box;
@@ -82,62 +89,58 @@
   margin: 0;
   padding: 0.55rem 1rem;
   text-align: center;
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--gc-font-scale, 1));
   font-weight: 700;
-  color: #000000;
+  color: var(--grade-card-text);
   background: #ffffff;
   border-bottom: var(--grade-card-border-line);
 }
 
-.grade-card-meta {
-  display: grid;
-  grid-template-columns: auto 1fr auto 1fr;
-  grid-template-rows: auto auto;
-  background: var(--grade-card-teal);
+.grade-card-header {
+  overflow: hidden;
 }
 
-.grade-card-meta-label,
-.grade-card-meta-value {
-  padding: 0.45rem 0.85rem;
-  font-weight: 700;
-  color: #000000;
+/* Student details: label/value pairs, two per row. */
+.grade-card-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 -1px;
+  margin-inline-end: -1px;
+  background: var(--grade-card-info);
+}
+
+.grade-card-meta-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
   border-bottom: var(--grade-card-border-line);
   border-inline-end: var(--grade-card-border-line);
 }
 
+.grade-card-meta-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.grade-card-meta-item--value-only {
+  grid-template-columns: 1fr;
+}
+
+.grade-card-meta-label,
+.grade-card-meta-value {
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  font-weight: 700;
+  color: var(--grade-card-text);
+  text-align: start;
+}
+
 .grade-card-meta-label {
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--gc-font-scale, 1));
   white-space: nowrap;
+  border-inline-end: var(--grade-card-border-line);
 }
 
 .grade-card-meta-value {
-  font-size: 0.82rem;
-}
-
-.grade-card-document--rtl .grade-card-meta-label {
-  text-align: end;
-}
-
-.grade-card-document--rtl .grade-card-meta-value {
-  text-align: start;
-}
-
-.grade-card-document--ltr .grade-card-meta-label {
-  text-align: end;
-}
-
-.grade-card-document--ltr .grade-card-meta-value {
-  text-align: start;
-}
-
-.grade-card-meta-label:nth-child(4n),
-.grade-card-meta-value:nth-child(4n) {
-  border-inline-end: none;
-}
-
-.grade-card-meta-label:nth-child(n + 5),
-.grade-card-meta-value:nth-child(n + 5) {
-  border-bottom: none;
+  font-size: calc(0.82rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-table-wrap {
@@ -150,7 +153,7 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--gc-font-scale, 1));
   line-height: 1.35;
   border-top: var(--grade-card-border-line);
   border-inline-start: var(--grade-card-border-line);
@@ -163,7 +166,7 @@
   padding: 0.55rem 0.4rem;
   text-align: center;
   vertical-align: middle;
-  color: #000000;
+  color: var(--grade-card-text);
   white-space: normal;
   word-break: break-word;
 }
@@ -173,8 +176,9 @@
   word-break: normal;
   overflow-wrap: break-word;
   hyphens: manual;
-  background: var(--grade-card-teal);
-  font-size: 0.82rem;
+  background: var(--grade-card-head);
+  color: var(--grade-card-head-text);
+  font-size: calc(0.82rem * var(--gc-font-scale, 1));
   font-weight: 700;
   padding: 0.6rem 0.4rem;
 }
@@ -188,13 +192,13 @@
 .grade-card-table .course-cell {
   text-align: start;
   width: 14%;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--gc-font-scale, 1));
   padding-inline: 0.55rem;
 }
 
 .grade-card-table .max-mark-cell {
   width: 6%;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-table[dir="rtl"] .course-cell {
@@ -206,15 +210,15 @@
 }
 
 .grade-card-table thead .average-cell {
-  background: var(--grade-card-teal);
+  background: var(--grade-card-head);
   font-weight: 700;
   width: 9%;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--gc-font-scale, 1));
   line-height: 1.3;
 }
 
 .grade-card-table thead .grade-type-cell {
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--gc-font-scale, 1));
   line-height: 1.3;
   padding: 0.6rem 0.35rem;
 }
@@ -222,7 +226,11 @@
 .grade-card-table tbody td.grade-cell {
   background: #ffffff;
   font-weight: 400;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--gc-font-scale, 1));
+}
+
+.grade-card-table tr.grade-card-row--alt:not(.grade-card-subtotal) td.grade-cell {
+  background: var(--gc-alt-bg, #ffffff);
 }
 
 .grade-card-table tbody td.max-mark-cell {
@@ -233,7 +241,7 @@
 .grade-card-table tbody td.yearly-result-cell {
   background: #ffffff;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-table tbody tr.summary-row td {
@@ -267,7 +275,7 @@
 }
 
 .grade-card-table--course_on_top thead tr:nth-child(2) th.max-mark-cell {
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-table--grade_on_top .course-cell {
@@ -276,7 +284,7 @@
 
 .grade-card-message {
   padding: 1rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--gc-font-scale, 1));
   color: #92400e;
   background: #fffbeb;
   border-top: 1px solid #fde68a;
@@ -287,7 +295,7 @@
    Logical properties keep RTL and LTR correct; the shade + rule + weight stay
    distinguishable in grayscale print. */
 .grade-card-document {
-  --grade-card-subtotal-bg: #d7ece3;
+  --grade-card-subtotal-bg: var(--gc-subtotal-bg, #d7ece3);
   --grade-card-subtotal-rule: 2px solid var(--grade-card-border);
 }
 
@@ -295,7 +303,7 @@
 .grade-card-table .course-cell.grade-card-component {
   padding-inline-start: 1.6rem;
   font-weight: 500;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-table tr.grade-card-component td.max-mark-cell {
@@ -324,7 +332,7 @@
 }
 
 .grade-card-table thead th.course-cell.grade-card-component {
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--gc-font-scale, 1));
   font-weight: 600;
 }
 
@@ -339,15 +347,15 @@
 }
 
 .grade-card-result--passed {
-  color: #000000;
+  color: var(--gc-passed, #000000);
 }
 
 .grade-card-result--failed {
-  color: #000000;
+  color: var(--gc-failed, #000000);
 }
 
 .grade-card-result--incomplete {
-  color: #44403c;
+  color: var(--gc-incomplete, #44403c);
   font-weight: 600;
 }
 
@@ -368,7 +376,7 @@
 .grade-card-note {
   margin: 0.5rem 0 0;
   padding-inline: 0.25rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--gc-font-scale, 1));
   color: #92400e;
 }
 
@@ -378,7 +386,7 @@
   border: 1px solid #fcd34d;
   background: #fffbeb;
   color: #78350f;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--gc-font-scale, 1));
 }
 
 .grade-card-conflict-warnings__title {
@@ -402,37 +410,7 @@
 
 @media (max-width: 900px) {
   .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto auto auto;
-  }
-
-  .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta-label,
-  .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta-value {
-    border-inline-end: none;
-  }
-
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-label:nth-child(odd) {
-    border-inline-end: var(--grade-card-border-line);
-  }
-
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-value:nth-child(even) {
-    border-inline-end: none;
-  }
-
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-label:nth-child(n + 5),
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-value:nth-child(n + 5) {
-    border-bottom: var(--grade-card-border-line);
-  }
-
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-label:last-child,
-  .grade-card-page:not(.grade-card-page--parent-app)
-    .grade-card-meta-value:last-child {
-    border-bottom: none;
+    grid-template-columns: 1fr;
   }
 }
 
@@ -452,7 +430,7 @@
 }
 
 .grade-card-page--parent-app .grade-card-meta {
-  grid-template-columns: auto 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
 }
 
 .grade-card-page--parent-app .grade-card-table-wrap {
@@ -532,7 +510,7 @@
   .grade-card-page--parent-app .grade-card-table {
     width: 100%;
     min-width: 0;
-    font-size: 9.5pt;
+    font-size: calc(9.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-page--parent-app .grade-card-table th,
@@ -560,17 +538,17 @@
   }
 
   .grade-card-table thead th {
-    font-size: 8.5pt;
+    font-size: calc(8.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-table .course-cell,
   .grade-card-table tbody td.grade-cell,
   .grade-card-table tbody td.max-mark-cell {
-    font-size: 9.5pt;
+    font-size: calc(9.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-table--course_on_top {
-    font-size: 8pt;
+    font-size: calc(8pt * var(--gc-font-scale, 1));
   }
 
   /* Many narrow course columns on portrait A4: set course names vertically
@@ -601,13 +579,13 @@
   }
 
   .grade-card-table--course_on_top thead th.max-mark-cell {
-    font-size: 7.5pt;
+    font-size: calc(7.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-table--course_on_top thead th,
   .grade-card-table--course_on_top .course-cell,
   .grade-card-table--course_on_top tbody td.grade-cell {
-    font-size: 7.5pt;
+    font-size: calc(7.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-table th,
@@ -616,18 +594,26 @@
   }
 
   .grade-card-title {
-    font-size: 13pt;
+    font-size: calc(13pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-meta-label {
-    font-size: 8.5pt;
+    font-size: calc(8.5pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-meta-value {
-    font-size: 9pt;
+    font-size: calc(9pt * var(--gc-font-scale, 1));
   }
 
   .grade-card-note {
-    font-size: 8pt;
+    font-size: calc(8pt * var(--gc-font-scale, 1));
   }
+}
+
+/* Every table-header cell (including the course and max-mark headings) uses
+   the header colours so custom header text stays readable. */
+.grade-card-table thead th.course-cell,
+.grade-card-table thead th.max-mark-cell {
+  background: var(--grade-card-head);
+  color: var(--grade-card-head-text);
 }

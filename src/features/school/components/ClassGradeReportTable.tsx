@@ -1,14 +1,18 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
 import {
-  CLASS_REPORT_LABELS,
-  hasAppreciation,
+  classReportLabels,
+  classReportSummaryColumns,
   resolveGradeCardLocale,
   type ClassReportLabels,
+  type ClassReportSummaryColumn,
   type GradeCardLocale,
   type ReportColumn,
 } from "@/features/school/gradeCardPresentation";
+import { cardStyleVariables } from "@/features/school/gradeCardSettings";
+import { GradeCardSchoolHeader } from "./GradeCardBranding";
 import type {
   ClassGradeReportResponse,
   ClassGradeReportStudent,
@@ -38,9 +42,17 @@ export function useClassReportLocale(
   );
   return {
     locale,
-    labels: CLASS_REPORT_LABELS[locale],
+    labels: classReportLabels(locale, report?.cardSettings),
     dir: locale === "ar" ? "rtl" : "ltr",
   };
+}
+
+/**
+ * Colours from the year's saved settings only (no Grade Form fallback), so a
+ * report without custom colours keeps its original palette.
+ */
+export function classReportStyle(report: ClassGradeReportResponse): CSSProperties {
+  return report.cardSettings ? cardStyleVariables(report.cardSettings, null) : {};
 }
 
 function formatMark(value: number | null | undefined): string {
@@ -99,12 +111,25 @@ export function ClassGradeReportTable({
   vertical?: boolean;
   caption?: string;
 }) {
-  const withAppreciation = showSummary && hasAppreciation(report);
+  const summary: ClassReportSummaryColumn[] = showSummary
+    ? classReportSummaryColumns(report)
+    : [];
   const scale = report.gradeForm?.average ?? 0;
+  const summaryTitle: Record<ClassReportSummaryColumn, string> = {
+    total: labels.total,
+    average: labels.average,
+    result: labels.result,
+    appreciation: labels.appreciation,
+    rank: labels.rank,
+  };
+  // Total and Average carry a max value in the second header row.
+  const hasMax = (column: ClassReportSummaryColumn) =>
+    column === "total" || column === "average";
 
   return (
     <table
       className={`class-report-table ${vertical ? "class-report-table--vertical" : ""}`}
+      style={classReportStyle(report)}
     >
       {caption ? (
         <caption className="class-report-caption">{caption}</caption>
@@ -136,23 +161,15 @@ export function ClassGradeReportTable({
               </span>
             </th>
           ))}
-          {showSummary ? (
-            <>
-              <th className="class-report-summary">{labels.total}</th>
-              <th className="class-report-summary">{labels.average}</th>
-              <th rowSpan={2} className="class-report-summary">
-                {labels.result}
-              </th>
-              {withAppreciation ? (
-                <th rowSpan={2} className="class-report-summary">
-                  {labels.appreciation}
-                </th>
-              ) : null}
-              <th rowSpan={2} className="class-report-summary">
-                {labels.rank}
-              </th>
-            </>
-          ) : null}
+          {summary.map((column) => (
+            <th
+              key={column}
+              rowSpan={hasMax(column) ? 1 : 2}
+              className="class-report-summary"
+            >
+              {summaryTitle[column]}
+            </th>
+          ))}
         </tr>
         <tr className="class-report-max-row">
           {columns.map((column) => (
@@ -163,16 +180,15 @@ export function ClassGradeReportTable({
               {formatMark(column.course.coefficient)}
             </th>
           ))}
-          {showSummary ? (
-            <>
-              <th className="class-report-max class-report-summary">
-                {formatMark(report.coefficientsTotal)}
-              </th>
-              <th className="class-report-max class-report-summary">
-                {scale > 0 ? formatMark(scale) : ""}
-              </th>
-            </>
-          ) : null}
+          {summary.filter(hasMax).map((column) => (
+            <th key={column} className="class-report-max class-report-summary">
+              {column === "total"
+                ? formatMark(report.coefficientsTotal)
+                : scale > 0
+                  ? formatMark(scale)
+                  : ""}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -207,30 +223,28 @@ export function ClassGradeReportTable({
                 </td>
               );
             })}
-            {showSummary ? (
-              <>
-                <td className="class-report-summary class-report-num">
-                  {formatScore(student.marksSum)}
-                </td>
-                <td className="class-report-summary class-report-num">
-                  {student.displayAverage ?? ""}
-                </td>
-                <td className="class-report-summary">
-                  <ClassReportResultBadge
-                    result={student.result}
-                    labels={labels}
-                  />
-                </td>
-                {withAppreciation ? (
-                  <td className="class-report-summary">
-                    {student.appreciation ?? ""}
-                  </td>
-                ) : null}
-                <td className="class-report-summary class-report-num">
-                  {student.rank ?? "—"}
-                </td>
-              </>
-            ) : null}
+            {summary.map((column) => (
+              <td
+                key={column}
+                className={`class-report-summary ${
+                  column === "result" || column === "appreciation"
+                    ? ""
+                    : "class-report-num"
+                }`}
+              >
+                {column === "total" ? (
+                  formatScore(student.marksSum)
+                ) : column === "average" ? (
+                  (student.displayAverage ?? "")
+                ) : column === "result" ? (
+                  <ClassReportResultBadge result={student.result} labels={labels} />
+                ) : column === "appreciation" ? (
+                  (student.appreciation ?? "")
+                ) : (
+                  (student.rank ?? "—")
+                )}
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>
@@ -246,14 +260,24 @@ export function ClassGradeReportHeading({
   report: ClassGradeReportResponse;
   labels: ClassReportLabels;
 }) {
+  // With grade card settings the bilingual school header replaces the plain
+  // school line; the report title and details stay the same.
+  const branded = report.cardSettings != null;
   return (
-    <header className="class-report-heading">
-      {report.school.logo ? (
+    <header
+      className={`class-report-heading ${branded ? "class-report-heading--branded" : ""}`}
+      style={classReportStyle(report)}
+    >
+      {branded ? (
+        <GradeCardSchoolHeader settings={report.cardSettings} />
+      ) : report.school.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- school-provided URL, printed as-is
         <img className="class-report-logo" src={report.school.logo} alt="" />
       ) : null}
       <div>
-        <p className="class-report-school">{report.school.name}</p>
+        {branded ? null : (
+          <p className="class-report-school">{report.school.name}</p>
+        )}
         <h1 className="class-report-title">{labels.title}</h1>
         <dl className="class-report-meta">
           <div>

@@ -39,6 +39,7 @@ export const apiTagTypes = [
   "DashboardAgendaSections",
   "DashboardSessions",
   "DashboardSettings",
+  "GradeCardSettings",
   "DashboardOverview",
 ] as const;
 

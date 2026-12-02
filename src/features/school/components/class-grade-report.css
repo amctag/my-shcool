@@ -389,3 +389,49 @@ thead .class-report-fixed {
     break-after: avoid;
   }
 }
+
+/* Grade Card Settings (saved for the section's year): validated --gc-*
+   colours set inline on the table and heading. Unset colours keep the
+   report's own palette. */
+.class-report-table {
+  --cr-border: var(--gc-border, #d6d3d1);
+  color: var(--gc-text, var(--cr-strong));
+}
+
+.class-report-table thead th,
+.class-report-table thead .class-report-fixed {
+  background: var(--gc-header-bg, var(--cr-head));
+  color: var(--gc-header-text, inherit);
+}
+
+.class-report-table .class-report-col--parent {
+  background: var(--gc-subtotal-bg, var(--cr-parent)) !important;
+}
+
+/* Parent columns keep their subtotal shade in the header, so they use the
+   main text colour rather than the header text colour. */
+.class-report-table thead .class-report-col--parent {
+  color: var(--gc-text, var(--cr-strong));
+}
+
+.class-report-table tbody .class-report-summary {
+  background: var(--gc-total-bg, #fafaf9);
+}
+
+.class-report-table .class-report-result--passed { color: var(--gc-passed, #000000); }
+.class-report-table .class-report-result--failed { color: var(--gc-failed, #000000); }
+.class-report-table .class-report-result--incomplete { color: var(--gc-incomplete, #57534e); }
+
+.class-report-heading--branded {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1mm;
+}
+
+.class-report-heading--branded .gc-school-header {
+  margin-bottom: 1mm;
+}
+
+.class-report-heading--branded .gc-school-logo {
+  max-height: 18mm;
+}

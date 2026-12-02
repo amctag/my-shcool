@@ -1,0 +1,45 @@
+/* Grade Card Settings page: live preview frame and preview-only printing. */
+.gc-settings-preview-frame {
+  overflow: auto;
+  max-height: 80vh;
+  border: 1px solid #e7e5e4;
+  border-radius: 0.75rem;
+  background: #f5f5f4;
+  padding: 0.75rem;
+}
+
+.gc-settings-preview-card.grade-card-page {
+  height: auto;
+  min-width: 620px;
+  overflow: visible;
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 8%);
+}
+
+/* "Preview / Print" prints only the sample card (A4 portrait, from the card
+   stylesheet); the settings form, navigation and controls are hidden. */
+@media print {
+  body.gc-printing-preview * {
+    visibility: hidden !important;
+  }
+
+  body.gc-printing-preview .gc-settings-preview-card,
+  body.gc-printing-preview .gc-settings-preview-card * {
+    visibility: visible !important;
+  }
+
+  body.gc-printing-preview .gc-settings-preview-card {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+
+  body.gc-printing-preview .gc-settings-preview-frame {
+    overflow: visible;
+    max-height: none;
+    border: none;
+    padding: 0;
+  }
+}
