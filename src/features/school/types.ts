@@ -1111,6 +1111,8 @@ export type DashboardGradeCardCell = {
   maxGrade: number | null;
   comment: string | null;
   display?: string | null;
+  /** Parent value calculated from component grades (never a direct grade). */
+  calculated?: boolean;
 };
 
 export type DashboardGradeCardResponse = {

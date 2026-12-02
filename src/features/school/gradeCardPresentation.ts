@@ -23,6 +23,7 @@ export type GradeCardCourseLike = {
 };
 
 export type GradeCardGradeTypeLike = {
+  passed?: boolean | null;
   detailId: number;
   gradeTypeId: number;
   gradeTypeTitle: string;
@@ -49,8 +50,10 @@ export type GradeCardCourseRow = {
 };
 
 /**
- * Orders courses so parents are immediately followed by their components and
- * marks incomplete parents. A course is never emitted twice.
+ * Orders courses so each parent's components come first and the parent
+ * follows immediately as a subtotal row. Groups and standalone courses keep
+ * the server's configured order (a group sits where its parent is ordered).
+ * A course is never emitted twice and nothing is recalculated.
  */
 export function buildGradeCardRows(
   courses: GradeCardCourseLike[],
@@ -78,7 +81,8 @@ export function buildGradeCardRows(
       return;
     }
     emitted.add(course.classCourseId);
-    const isParent = (childrenByParent.get(course.classCourseId)?.length ?? 0) > 0;
+    const isParent =
+      (childrenByParent.get(course.classCourseId)?.length ?? 0) > 0;
     rows.push({
       course,
       depth,
@@ -86,7 +90,7 @@ export function buildGradeCardRows(
       parentTitle:
         course.parentClassCourseId == null
           ? null
-          : byId.get(course.parentClassCourseId)?.courseTitle ?? null,
+          : (byId.get(course.parentClassCourseId)?.courseTitle ?? null),
       parentMissing:
         course.parentClassCourseId != null &&
         !byId.has(course.parentClassCourseId),
@@ -97,7 +101,9 @@ export function buildGradeCardRows(
         isParent &&
         (course.componentsIncomplete ?? course.marksSum == null),
       allocationIncomplete:
-        depth === 0 && isParent && course.componentAllocationIncomplete === true,
+        depth === 0 &&
+        isParent &&
+        course.componentAllocationIncomplete === true,
     });
   };
 
@@ -105,14 +111,17 @@ export function buildGradeCardRows(
     if (course.parentClassCourseId != null) {
       continue;
     }
-    emit(course, 0);
     for (const child of childrenByParent.get(course.classCourseId) ?? []) {
       emit(child, 1);
     }
+    emit(course, 0);
   }
 
   for (const course of courses) {
-    if (course.parentClassCourseId == null || emitted.has(course.classCourseId)) {
+    if (
+      course.parentClassCourseId == null ||
+      emitted.has(course.classCourseId)
+    ) {
       continue;
     }
     emit(course, 1);
@@ -157,7 +166,9 @@ export function gradeCardMaxTotal(
 }
 
 /** True when any parent's component coefficients are only partly allocated. */
-export function hasAllocationIncompleteParent(rows: GradeCardCourseRow[]): boolean {
+export function hasAllocationIncompleteParent(
+  rows: GradeCardCourseRow[],
+): boolean {
   return rows.some((row) => row.allocationIncomplete);
 }
 
@@ -173,6 +184,7 @@ export type GradeCardTypeView = {
   marksSum: number | null;
   max: number;
   displayAverage: string | null;
+  result: GradeCardResult;
 };
 
 /**
@@ -191,5 +203,133 @@ export function buildGradeCardTypeViews(
     marksSum: type.marksSum == null ? null : Number(type.marksSum),
     max,
     displayAverage: type.displayAverage ?? null,
+    result: gradeTypeResult(type),
   }));
+}
+
+export type GradeCardRowGroup = {
+  key: string;
+  /** Components followed by their parent subtotal, or one standalone row. */
+  rows: GradeCardCourseRow[];
+  isParentGroup: boolean;
+};
+
+/**
+ * Splits ordered rows into print-safe groups: each parent with its preceding
+ * components, every other course on its own. Renderers place each group in its
+ * own <tbody> so a group is not split across printed pages when it fits.
+ */
+export function buildGradeCardGroups(
+  rows: GradeCardCourseRow[],
+): GradeCardRowGroup[] {
+  const groups: GradeCardRowGroup[] = [];
+  let pending: GradeCardCourseRow[] = [];
+  for (const row of rows) {
+    if (row.depth === 1 && !row.parentMissing) {
+      pending.push(row);
+      continue;
+    }
+    if (row.isParent) {
+      groups.push({
+        key: `group-${row.course.classCourseId}`,
+        rows: [...pending, row],
+        isParentGroup: true,
+      });
+      pending = [];
+      continue;
+    }
+    for (const orphan of pending) {
+      groups.push({
+        key: `row-${orphan.course.classCourseId}`,
+        rows: [orphan],
+        isParentGroup: false,
+      });
+    }
+    pending = [];
+    groups.push({
+      key: `row-${row.course.classCourseId}`,
+      rows: [row],
+      isParentGroup: false,
+    });
+  }
+  for (const orphan of pending) {
+    groups.push({
+      key: `row-${orphan.course.classCourseId}`,
+      rows: [orphan],
+      isParentGroup: false,
+    });
+  }
+  return groups;
+}
+
+/**
+ * True when a parent row shows at least one value the backend calculated from
+ * its components. Directly entered parent grades are never marked as sums.
+ */
+export function isCalculatedSubtotal(
+  row: GradeCardCourseRow,
+  cells: Record<string, { calculated?: boolean } | undefined>,
+  gradeTypeIds: number[],
+): boolean {
+  return (
+    row.isParent &&
+    gradeTypeIds.some(
+      (gradeTypeId) =>
+        cells[`${row.course.courseId}-${gradeTypeId}`]?.calculated === true,
+    )
+  );
+}
+
+export type GradeCardResult = "passed" | "failed" | "incomplete";
+
+/**
+ * Result for one assessment column, from the backend's comparison of the
+ * student's average with the grade form minimum. A missing or withheld
+ * average is "incomplete", never a pass or a fail.
+ */
+export function gradeTypeResult(gradeType: {
+  passed?: boolean | null;
+  scaledAverage?: number | null;
+}): GradeCardResult {
+  if (gradeType.passed == null || gradeType.scaledAverage == null) {
+    return "incomplete";
+  }
+  return gradeType.passed ? "passed" : "failed";
+}
+
+export type GradeCardLocale = "ar" | "en" | "fr";
+
+export const GRADE_CARD_RESULT_LABELS: Record<
+  GradeCardLocale,
+  { result: string; passed: string; failed: string; incomplete: string }
+> = {
+  ar: {
+    result: "النتيجة",
+    passed: "ناجح",
+    failed: "راسب",
+    incomplete: "غير مكتمل",
+  },
+  en: {
+    result: "Result",
+    passed: "Passed",
+    failed: "Failed",
+    incomplete: "Incomplete",
+  },
+  fr: {
+    result: "Résultat",
+    passed: "Admis",
+    failed: "Non admis",
+    incomplete: "Incomplet",
+  },
+};
+
+/** RTL forms are Arabic; LTR forms follow the viewer's French/English preference. */
+export function resolveGradeCardLocale(
+  direction: string | null | undefined,
+  preferredLanguage?: string | null,
+): GradeCardLocale {
+  if (direction === "rtl") {
+    return "ar";
+  }
+  return preferredLanguage?.toLowerCase().startsWith("fr") ? "fr" : "en";
 }

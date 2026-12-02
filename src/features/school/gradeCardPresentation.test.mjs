@@ -8,6 +8,11 @@ import {
   gradeCardMaxTotal,
   hasIncompleteParent,
   hasAllocationIncompleteParent,
+  buildGradeCardGroups,
+  isCalculatedSubtotal,
+  gradeTypeResult,
+  resolveGradeCardLocale,
+  GRADE_CARD_RESULT_LABELS,
 } from "./gradeCardPresentation.ts";
 
 /**
@@ -27,6 +32,7 @@ function fixture() {
         marksSum: 152,
         scaledAverage: 15.2,
         displayAverage: "15.20",
+        passed: true,
       },
     ],
     courses: [
@@ -46,7 +52,7 @@ function fixture() {
   };
 }
 
-test("keeps all six components visible directly under their parents", () => {
+test("lists each parent after all of its components, keeping every component visible", () => {
   const { courses } = fixture();
   const rows = buildGradeCardRows(courses);
 
@@ -56,7 +62,7 @@ test("keeps all six components visible directly under their parents", () => {
   assert.equal(rows.filter((row) => row.depth === 1).length, 6);
 
   const ids = rows.map((row) => row.course.classCourseId);
-  assert.deepEqual(ids, [10, 11, 12, 13, 20, 21, 22, 23, 30, 40, 50, 60]);
+  assert.deepEqual(ids, [11, 12, 13, 10, 21, 22, 23, 20, 30, 40, 50, 60]);
 
   for (const row of rows) {
     if (row.depth === 0) {
@@ -100,6 +106,7 @@ test("passes backend grade-type totals and averages through unchanged", () => {
       marksSum: 152,
       max: 200,
       displayAverage: "15.20",
+      result: "passed",
     },
   ]);
 });
@@ -182,11 +189,13 @@ test("uses the backend componentsIncomplete flag instead of guessing from empty 
   };
 
   // Nothing entered yet: empty, not "incomplete".
-  assert.equal(buildGradeCardRows([parent(false), child])[0].incomplete, false);
+  const parentRow = (flag) =>
+    buildGradeCardRows([parent(flag), child]).find((row) => row.isParent);
+  assert.equal(parentRow(false).incomplete, false);
   // Partially entered or unpublished components: incomplete.
-  assert.equal(buildGradeCardRows([parent(true), child])[0].incomplete, true);
+  assert.equal(parentRow(true).incomplete, true);
   // Older API without the flag keeps the previous inference.
-  assert.equal(buildGradeCardRows([parent(undefined), child])[0].incomplete, true);
+  assert.equal(parentRow(undefined).incomplete, true);
 });
 
 test("flags a partially allocated parent separately and never invents its total", () => {
@@ -205,4 +214,66 @@ test("flags a partially allocated parent separately and never invents its total"
   assert.equal(french.allocationIncomplete, false);
   assert.equal(hasAllocationIncompleteParent(rows), true);
   assert.equal(hasAllocationIncompleteParent([french]), false);
+});
+
+test("groups components with their parent subtotal for print, standalones alone", () => {
+  const groups = buildGradeCardGroups(buildGradeCardRows(fixture().courses));
+  assert.deepEqual(
+    groups.map((group) => group.rows.map((row) => row.course.classCourseId)),
+    [[11, 12, 13, 10], [21, 22, 23, 20], [30], [40], [50], [60]],
+  );
+  assert.deepEqual(groups.map((group) => group.isParentGroup), [true, true, false, false, false, false]);
+  // Each course appears exactly once across groups.
+  assert.equal(groups.flatMap((group) => group.rows).length, 12);
+});
+
+test("marks only component-calculated parent values as subtotals", () => {
+  const rows = buildGradeCardRows(fixture().courses);
+  const arabic = rows.find((row) => row.course.classCourseId === 10);
+  const reading = rows.find((row) => row.course.classCourseId === 11);
+  const calculated = { "100-1": { score: 47, calculated: true } };
+  const direct = { "100-1": { score: 50 } };
+  assert.equal(isCalculatedSubtotal(arabic, calculated, [1]), true);
+  assert.equal(isCalculatedSubtotal(arabic, direct, [1]), false);
+  assert.equal(isCalculatedSubtotal(reading, calculated, [1]), false);
+});
+
+test("derives Passed / Failed / Incomplete from the backend comparison", () => {
+  // 15.20 against minimum 10 -> backend passed=true; against 16 -> false.
+  assert.equal(gradeTypeResult({ passed: true, scaledAverage: 15.2 }), "passed");
+  assert.equal(gradeTypeResult({ passed: false, scaledAverage: 15.2 }), "failed");
+  assert.equal(gradeTypeResult({ passed: false, scaledAverage: 0 }), "failed");
+  assert.equal(gradeTypeResult({ passed: null, scaledAverage: null }), "incomplete");
+  assert.equal(gradeTypeResult({ passed: true, scaledAverage: null }), "incomplete");
+  assert.equal(gradeTypeResult({}), "incomplete");
+});
+
+test("provides Arabic, English and French result labels", () => {
+  assert.equal(resolveGradeCardLocale("rtl", "fr-FR"), "ar");
+  assert.equal(resolveGradeCardLocale("ltr", "fr-FR"), "fr");
+  assert.equal(resolveGradeCardLocale("ltr", "en-US"), "en");
+  assert.equal(resolveGradeCardLocale(null, undefined), "en");
+  for (const locale of ["ar", "en", "fr"]) {
+    const labels = GRADE_CARD_RESULT_LABELS[locale];
+    assert.ok(labels.result && labels.passed && labels.failed && labels.incomplete);
+  }
+});
+
+test("keeps several independent parent groups and standalone courses in configured order", () => {
+  const rows = buildGradeCardRows([
+    { classCourseId: 1, courseId: 1, courseTitle: "Math", parentClassCourseId: null, coefficient: 30, marksSum: 0 },
+    { classCourseId: 2, courseId: 2, courseTitle: "Science", parentClassCourseId: null, coefficient: 40, marksSum: null },
+    { classCourseId: 3, courseId: 3, courseTitle: "Art", parentClassCourseId: null, coefficient: 10, marksSum: 9 },
+    { classCourseId: 4, courseId: 4, courseTitle: "History", parentClassCourseId: null, coefficient: 20, marksSum: 14 },
+    { classCourseId: 21, courseId: 21, courseTitle: "Physics", parentClassCourseId: 2, coefficient: 20, marksSum: 0 },
+    { classCourseId: 22, courseId: 22, courseTitle: "Biology", parentClassCourseId: 2, coefficient: 20, marksSum: 12 },
+    { classCourseId: 41, courseId: 41, courseTitle: "Geography", parentClassCourseId: 4, coefficient: 20, marksSum: 14 },
+  ]);
+  assert.deepEqual(
+    rows.map((row) => row.course.courseTitle),
+    ["Math", "Physics", "Biology", "Science", "Art", "Geography", "History"],
+  );
+  // Saved zero stays a real value, never blank.
+  assert.equal(rows[0].course.marksSum, 0);
+  assert.equal(formatScoreValue(0), "0.00");
 });

@@ -73,11 +73,9 @@
 }
 
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 8mm;
-  }
-
+  /* Page size and margins come from grade-card-document.css (A4 portrait,
+     10 mm). Each student starts on a new page; a long card may continue
+     onto further pages instead of being clipped. */
   html,
   body {
     overflow: visible !important;
@@ -106,8 +104,6 @@
     overflow: visible;
     background: #fff;
     box-shadow: none;
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
 
   .bulk-grade-card-sheet + .bulk-grade-card-sheet {

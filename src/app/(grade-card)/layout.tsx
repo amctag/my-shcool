@@ -7,7 +7,7 @@ export default function GradeCardLayout({
 }) {
   return (
     <RequireAuth>
-      <div className="h-screen overflow-hidden bg-white">{children}</div>
+      <div className="grade-card-route h-screen overflow-hidden bg-white">{children}</div>
     </RequireAuth>
   );
 }

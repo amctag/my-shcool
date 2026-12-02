@@ -4,6 +4,6 @@ export default function ParentGradeCardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="h-screen overflow-auto bg-white">{children}</div>
+    <div className="grade-card-route h-screen overflow-auto bg-white">{children}</div>
   );
 }

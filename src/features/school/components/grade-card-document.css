@@ -169,6 +169,10 @@
 }
 
 .grade-card-table thead th {
+  /* Wrap header words at spaces; only break inside a word if it cannot fit. */
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
   background: var(--grade-card-teal);
   font-size: 0.82rem;
   font-weight: 700;
@@ -249,7 +253,17 @@
 }
 
 .grade-card-table--course_on_top thead tr:first-child th.course-cell {
-  width: 9%;
+  width: auto;
+}
+
+/* Only the label column and the max-mark column are fixed; course and
+   summary columns share the remaining width equally. */
+.grade-card-table--course_on_top thead tr:first-child th:first-child {
+  width: 11%;
+}
+
+.grade-card-table--course_on_top thead tr:first-child th.max-mark-cell {
+  width: 7%;
 }
 
 .grade-card-table--course_on_top thead tr:nth-child(2) th.max-mark-cell {
@@ -268,20 +282,81 @@
   border-top: 1px solid #fde68a;
 }
 
-/* Hierarchy: parent courses stay prominent, components indent inside the same
-   flow (logical padding keeps RTL correct). */
-.grade-card-table .course-cell.grade-card-course--parent {
-  font-weight: 800;
+/* Hierarchy: components are listed first (indented, regular weight) and the
+   parent follows as a subtotal row: bold, shaded, with a heavier top rule.
+   Logical properties keep RTL and LTR correct; the shade + rule + weight stay
+   distinguishable in grayscale print. */
+.grade-card-document {
+  --grade-card-subtotal-bg: #d7ece3;
+  --grade-card-subtotal-rule: 2px solid var(--grade-card-border);
 }
 
-.grade-card-table .course-cell.grade-card-course--child {
-  padding-inline-start: 1.5rem;
-  font-size: 0.82rem;
+.grade-card-table tr.grade-card-component .course-cell,
+.grade-card-table .course-cell.grade-card-component {
+  padding-inline-start: 1.6rem;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.grade-card-table tr.grade-card-component td.max-mark-cell {
   font-weight: 500;
 }
 
-.grade-card-table thead th.course-cell.grade-card-course--child {
+.grade-card-table tr.grade-card-subtotal td {
+  background: var(--grade-card-subtotal-bg);
+  font-weight: 800;
+  border-top: var(--grade-card-subtotal-rule);
+}
+
+.grade-card-table tr.grade-card-subtotal td.grade-cell,
+.grade-card-table td.grade-cell.grade-card-subtotal {
+  background: var(--grade-card-subtotal-bg);
+  font-weight: 800;
+}
+
+.grade-card-table thead th.grade-card-subtotal {
+  font-weight: 800;
+  border-inline-start: var(--grade-card-subtotal-rule);
+}
+
+.grade-card-table td.grade-cell.grade-card-subtotal {
+  border-inline-start: var(--grade-card-subtotal-rule);
+}
+
+.grade-card-table thead th.course-cell.grade-card-component {
   font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.grade-card-sum-mark {
+  display: inline-block;
+  margin-inline-end: 0.3rem;
+  font-weight: 800;
+}
+
+.grade-card-result {
+  font-weight: 800;
+}
+
+.grade-card-result--passed {
+  color: #15803d;
+}
+
+.grade-card-result--failed {
+  color: #b91c1c;
+}
+
+.grade-card-result--incomplete {
+  color: #44403c;
+  font-weight: 600;
+}
+
+.grade-card-table--grade_on_top .course-cell {
+  width: 30%;
+}
+
+.grade-card-table--grade_on_top .max-mark-cell {
+  width: 10%;
 }
 
 .grade-card-incomplete {
@@ -396,43 +471,56 @@
   word-break: normal;
 }
 
+/* A4 portrait print/PDF. Margins are set here once; the bulk view shares
+   this rule. Content flows to further pages instead of being shrunk. */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 5mm;
+  html,
+  body {
+    background: #ffffff !important;
   }
 
-  .grade-card-page {
+  /* Route wrappers are fixed to the viewport on screen; release them so a
+     long card continues onto further pages instead of being clipped. */
+  .grade-card-route {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .grade-card-page,
+  .grade-card-page--parent-app {
     display: block;
     min-height: auto;
     height: auto;
     overflow: visible;
   }
 
-  .grade-card-toolbar {
-    display: none;
-  }
-
-  /* Internal diagnostics are for staff on screen only, never on paper/PDF. */
+  .grade-card-toolbar,
   .grade-card-conflict-warnings {
+    /* Controls and internal staff diagnostics never print. */
     display: none !important;
   }
 
-  .grade-card-document {
+  .grade-card-document,
+  .grade-card-page--parent-app .grade-card-document {
     display: block;
     flex: none;
     width: 100%;
+    min-width: 0;
     min-height: auto;
-    max-width: none;
+    max-width: 100%;
     padding: 0;
-    border: var(--grade-card-border-line);
-    page-break-inside: avoid;
+    border: none;
   }
 
   .grade-card-header {
-    margin-bottom: 0;
-    border: none;
-    border-bottom: var(--grade-card-border-line);
+    margin-bottom: 3mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .grade-card-table-wrap {
@@ -440,8 +528,35 @@
     overflow: visible;
   }
 
-  .grade-card-table {
-    font-size: 9pt;
+  .grade-card-table,
+  .grade-card-page--parent-app .grade-card-table {
+    width: 100%;
+    min-width: 0;
+    font-size: 9.5pt;
+  }
+
+  .grade-card-page--parent-app .grade-card-table th,
+  .grade-card-page--parent-app .grade-card-table td {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* Repeat the header row(s) on every printed page. */
+  .grade-card-table thead {
+    display: table-header-group;
+  }
+
+  .grade-card-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Keep a parent subtotal with its components, and the summary block
+     (marks sum, average, result) together, whenever they fit on a page. */
+  .grade-card-table tbody.grade-card-group--parent,
+  .grade-card-table tbody.grade-card-summary {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .grade-card-table thead th {
@@ -450,24 +565,69 @@
 
   .grade-card-table .course-cell,
   .grade-card-table tbody td.grade-cell,
-  .grade-card-table tbody td.yearly-result-cell {
-    font-size: 9pt;
+  .grade-card-table tbody td.max-mark-cell {
+    font-size: 9.5pt;
+  }
+
+  .grade-card-table--course_on_top {
+    font-size: 8pt;
+  }
+
+  /* Many narrow course columns on portrait A4: set course names vertically
+     so they stay whole and readable instead of breaking letter by letter. */
+  .grade-card-table--course_on_top
+    thead
+    tr:first-child
+    th.course-cell:not(:first-child):not(.summary-col) {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    text-align: start;
+    vertical-align: middle;
+    padding: 2mm 0.6mm;
+  }
+
+  .grade-card-table--course_on_top th,
+  .grade-card-table--course_on_top td {
+    padding: 1.2mm 0.5mm;
+  }
+
+  .grade-card-table--course_on_top thead tr:first-child th.summary-col {
+    width: 8.5%;
+  }
+
+  .grade-card-table--course_on_top td.grade-cell {
+    white-space: nowrap;
+  }
+
+  .grade-card-table--course_on_top thead th.max-mark-cell {
+    font-size: 7.5pt;
+  }
+
+  .grade-card-table--course_on_top thead th,
+  .grade-card-table--course_on_top .course-cell,
+  .grade-card-table--course_on_top tbody td.grade-cell {
+    font-size: 7.5pt;
   }
 
   .grade-card-table th,
   .grade-card-table td {
-    padding: 0.4rem 0.3rem;
+    padding: 1.4mm 1.2mm;
   }
 
   .grade-card-title {
-    font-size: 11pt;
+    font-size: 13pt;
   }
 
   .grade-card-meta-label {
-    font-size: 8pt;
+    font-size: 8.5pt;
   }
 
   .grade-card-meta-value {
-    font-size: 8.5pt;
+    font-size: 9pt;
+  }
+
+  .grade-card-note {
+    font-size: 8pt;
   }
 }
