@@ -181,8 +181,8 @@ thead .class-report-fixed {
   font-weight: 700;
 }
 
-.class-report-result--passed { color: #15803d; }
-.class-report-result--failed { color: #b91c1c; }
+.class-report-result--passed { color: #000000; }
+.class-report-result--failed { color: #000000; }
 .class-report-result--incomplete { color: #57534e; font-weight: 600; }
 
 .class-report-incomplete {

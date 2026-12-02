@@ -339,11 +339,11 @@
 }
 
 .grade-card-result--passed {
-  color: #15803d;
+  color: #000000;
 }
 
 .grade-card-result--failed {
-  color: #b91c1c;
+  color: #000000;
 }
 
 .grade-card-result--incomplete {
