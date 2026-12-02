@@ -93,7 +93,6 @@ function courseRoleClass(row: GradeCardCourseRow): string {
 function CourseTitle({
   row,
   labels,
-  calculated,
 }: {
   row: GradeCardCourseRow;
   labels: GradeCardLabels;
@@ -101,15 +100,6 @@ function CourseTitle({
 }) {
   return (
     <>
-      {calculated ? (
-        <span
-          className="grade-card-sum-mark"
-          title={labels.subtotal}
-          aria-label={labels.subtotal}
-        >
-          Σ
-        </span>
-      ) : null}
       {row.course.courseTitle}
       {row.incomplete ? <IncompleteMark labels={labels} /> : null}
     </>
