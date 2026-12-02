@@ -49,19 +49,20 @@ function SchoolSide({
  */
 export function GradeCardSchoolHeader({
   settings,
+  title,
 }: {
   settings: GradeCardPresentation | null | undefined;
+  /** Card title row inside the frame (individual cards). */
+  title?: string;
 }) {
-  if (!settings) {
-    return null;
-  }
   const visibility = visibilityOf(settings);
-  const { header, appearance } = settings;
-  const logo = visibility.logo ? safeImageUrl(header.logoUrl) : null;
-  const showInfo = visibility.schoolInfo;
-  const slogan = visibility.slogan ? header.slogan.trim() : "";
+  const header = settings?.header;
+  const alignment = settings?.appearance.headerAlignment ?? "split";
+  const logo = header && visibility.logo ? safeImageUrl(header.logoUrl) : null;
+  const slogan = header && visibility.slogan ? header.slogan.trim() : "";
   const hasInfo =
-    showInfo &&
+    header != null &&
+    visibility.schoolInfo &&
     [
       header.leftSchoolName,
       header.rightSchoolName,
@@ -70,8 +71,10 @@ export function GradeCardSchoolHeader({
       header.leftSchoolPhones,
       header.rightSchoolPhones,
     ].some((value) => value.trim());
+  const hasIdentity = Boolean(logo || hasInfo || slogan);
+  const titleText = title?.trim() ?? "";
 
-  if (!logo && !hasInfo && !slogan) {
+  if (!hasIdentity && !titleText) {
     return null;
   }
 
@@ -79,59 +82,47 @@ export function GradeCardSchoolHeader({
     // eslint-disable-next-line @next/next/no-img-element -- school upload URL, printed as-is
     <img className="gc-school-logo" src={logo} alt="" />
   ) : null;
+  const side = (position: "left" | "right") =>
+    hasInfo && header ? (
+      <SchoolSide
+        side={position}
+        name={position === "left" ? header.leftSchoolName : header.rightSchoolName}
+        address={
+          position === "left" ? header.leftSchoolAddress : header.rightSchoolAddress
+        }
+        phones={
+          position === "left" ? header.leftSchoolPhones : header.rightSchoolPhones
+        }
+      />
+    ) : (
+      <div className={`gc-school-side gc-school-side--${position}`} />
+    );
 
   return (
     <section
-      className={`gc-school-header gc-school-header--${appearance.headerAlignment}`}
+      className={`gc-school-header gc-school-header--${alignment}`}
       aria-label="School"
     >
-      {appearance.headerAlignment === "center" ? (
-        <div className="gc-school-center">
-          {logoElement}
-          {hasInfo ? (
-            <>
-              <SchoolSide
-                side="left"
-                name={header.leftSchoolName}
-                address={header.leftSchoolAddress}
-                phones={header.leftSchoolPhones}
-              />
-              <SchoolSide
-                side="right"
-                name={header.rightSchoolName}
-                address={header.rightSchoolAddress}
-                phones={header.rightSchoolPhones}
-              />
-            </>
-          ) : null}
-        </div>
-      ) : (
-        // Physical left/right, independent of the card's reading direction.
-        <div className="gc-school-split" dir="ltr">
-          {hasInfo ? (
-            <SchoolSide
-              side="left"
-              name={header.leftSchoolName}
-              address={header.leftSchoolAddress}
-              phones={header.leftSchoolPhones}
-            />
+      {hasIdentity ? (
+        <div className="gc-school-identity">
+          {alignment === "center" ? (
+            <div className="gc-school-center">
+              {logoElement}
+              {side("left")}
+              {side("right")}
+            </div>
           ) : (
-            <div />
+            // Physical left / centre / right, whatever the card direction.
+            <div className="gc-school-split" dir="ltr">
+              {side("left")}
+              <div className="gc-school-logo-cell">{logoElement}</div>
+              {side("right")}
+            </div>
           )}
-          <div className="gc-school-logo-cell">{logoElement}</div>
-          {hasInfo ? (
-            <SchoolSide
-              side="right"
-              name={header.rightSchoolName}
-              address={header.rightSchoolAddress}
-              phones={header.rightSchoolPhones}
-            />
-          ) : (
-            <div />
-          )}
+          {slogan ? <Lines text={slogan} className="gc-school-slogan" /> : null}
         </div>
-      )}
-      {slogan ? <Lines text={slogan} className="gc-school-slogan" /> : null}
+      ) : null}
+      {titleText ? <h1 className="gc-card-title">{titleText}</h1> : null}
     </section>
   );
 }
@@ -162,9 +153,10 @@ export function GradeCardFooter({
   const footerText = settings.footerText.trim();
   const showNotice = visibility.notice;
   const showAbsence = visibility.absenceDays;
+  // Parent first: right-hand box in Arabic, left-hand box in French/English.
   const signatures = [
-    visibility.schoolSignature ? labels.schoolSignature : null,
     visibility.parentSignature ? labels.parentSignature : null,
+    visibility.schoolSignature ? labels.schoolSignature : null,
   ].filter((label): label is string => Boolean(label));
 
   if (!showNotice && !showAbsence && !footerText && signatures.length === 0) {
@@ -197,8 +189,8 @@ export function GradeCardFooter({
             visibility.signatureBoxes ? "gc-card-signatures--boxed" : ""
           }`}
         >
-          {signatures.map((label) => (
-            <div key={label} className="gc-card-signature">
+          {signatures.map((label, index) => (
+            <div key={`${index}-${label}`} className="gc-card-signature">
               <span className="gc-card-signature-label">{label}</span>
               <span className="gc-card-signature-box" />
             </div>

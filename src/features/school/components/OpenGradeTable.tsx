@@ -34,6 +34,7 @@ import {
 import {
   EXTRA_CARD_LABELS,
   cardStyleVariables,
+  resolveCardLayout,
   visibilityOf,
   type GradeCardPresentation,
   type GradeCardVisibility,
@@ -441,6 +442,7 @@ function resolveCardLabels(
     academicYear: "academicYear",
     issueDate: "exportDate",
     course: "courses",
+    gradeType: "gradeType",
     maxMark: "maxGrade",
     marksSum: "totalGrades",
     scaledAverage: "average",
@@ -576,6 +578,10 @@ function metaItems(
       value: `${student.className}/${student.sectionTitle}`,
     },
   ];
+  // Row 1: student | year — Row 2: class & section | issue date.
+  if (visibility.exportDate) {
+    items.push({ key: "date", label: labels.issueDate, value: issueDate });
+  }
   if (visibility.studentNumber) {
     items.push({
       key: "number",
@@ -583,10 +589,35 @@ function metaItems(
       value: String(student.studentId),
     });
   }
-  if (visibility.exportDate) {
-    items.push({ key: "date", label: labels.issueDate, value: issueDate });
-  }
   return items;
+}
+
+/**
+ * Student details as one 4-column grid (label | value | label | value) so
+ * label widths line up across rows. A value without its label takes both
+ * cells of its pair; an odd last pair stretches over the whole row.
+ */
+function GradeCardMeta({ items }: { items: MetaItem[] }) {
+  return (
+    <dl className="grade-card-meta">
+      {items.map((item, index) => {
+        const lastOdd = index === items.length - 1 && index % 2 === 0;
+        const valueSpan = item.label ? (lastOdd ? 3 : 1) : lastOdd ? 4 : 2;
+        return (
+          <div key={item.key} className="grade-card-meta-item">
+            {item.label ? (
+              <dt className="grade-card-meta-label">{item.label}</dt>
+            ) : null}
+            <dd
+              className={`grade-card-meta-value grade-card-meta-value--span${valueSpan}`}
+            >
+              {item.value}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }
 
 export function GradeCardDocument({
@@ -604,11 +635,13 @@ export function GradeCardDocument({
   const settings = settingsOverride ?? data.cardSettings;
   const visibility = visibilityOf(settings);
   const cells = data.cells ?? {};
-  const textDirection = gradeForm?.direction === "rtl" ? "rtl" : "ltr";
+  // Saved per-year layout override, else the class Grade Form.
+  const layout = resolveCardLayout(settings, gradeForm);
+  const textDirection = layout.direction;
   const preferredLanguage = usePreferredLanguage();
   const locale = resolveGradeCardLocale(textDirection, preferredLanguage);
   const labels = resolveCardLabels(locale, settings);
-  const tableFormat = resolveGradeFormTableFormat(gradeForm?.tableFormat);
+  const tableFormat = resolveGradeFormTableFormat(layout.tableFormat);
   const courseOnTop = tableFormat === GRADE_FORM_TABLE_FORMAT.courseOnTop;
   const averageScale = Number(gradeForm?.average ?? 0);
   const rows = buildGradeCardRows(courses);
@@ -632,25 +665,10 @@ export function GradeCardDocument({
       className={`grade-card-document grade-card-document--${textDirection} grade-card-document--${tableFormat}`}
       style={cardStyleVariables(settings, gradeForm?.gradeBackground)}
     >
-      <GradeCardSchoolHeader settings={settings} />
+      <GradeCardSchoolHeader settings={settings} title={labels.title} />
 
       <header className="grade-card-header">
-        <h1 className="grade-card-title">{labels.title}</h1>
-        <dl className="grade-card-meta">
-          {meta.map((item) => (
-            <div
-              key={item.key}
-              className={`grade-card-meta-item ${
-                item.label ? "" : "grade-card-meta-item--value-only"
-              }`}
-            >
-              {item.label ? (
-                <dt className="grade-card-meta-label">{item.label}</dt>
-              ) : null}
-              <dd className="grade-card-meta-value">{item.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <GradeCardMeta items={meta} />
       </header>
 
       {showConflictWarnings && conflictWarnings.length > 0 ? (

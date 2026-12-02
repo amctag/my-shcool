@@ -17,6 +17,7 @@ export const GRADE_CARD_LABEL_KEYS = [
   "academicYear",
   "exportDate",
   "courses",
+  "gradeType",
   "maxGrade",
   "totalGrades",
   "average",
@@ -72,6 +73,9 @@ export const GRADE_CARD_COLOR_KEYS = [
 export type GradeCardColorKey = (typeof GRADE_CARD_COLOR_KEYS)[number];
 
 export type GradeCardHeaderAlignment = "split" | "center";
+/** Saved layout overrides; "form" = use the class Grade Form (default). */
+export type GradeCardDirectionSetting = "form" | "rtl" | "ltr";
+export type GradeCardOrientationSetting = "form" | "grade_on_top" | "course_on_top";
 
 export const GRADE_CARD_FONT_SCALE = { min: 85, max: 120, default: 100 };
 export const GRADE_CARD_LOGO_SIZE = { min: 40, max: 120, default: 72 };
@@ -91,6 +95,8 @@ export type GradeCardAppearance = Record<GradeCardColorKey, string | null> & {
   fontScale: number;
   logoSize: number;
   headerAlignment: GradeCardHeaderAlignment;
+  direction: GradeCardDirectionSetting;
+  tableOrientation: GradeCardOrientationSetting;
 };
 
 export type GradeCardHeader = {
@@ -168,8 +174,8 @@ export const DEFAULT_GRADE_CARD_VISIBILITY: GradeCardVisibility = {
   result: true,
   notice: false,
   absenceDays: false,
-  schoolSignature: false,
-  parentSignature: false,
+  schoolSignature: true,
+  parentSignature: true,
   signatureBoxes: true,
 };
 
@@ -189,11 +195,65 @@ export const DEFAULT_GRADE_CARD_APPEARANCE: GradeCardAppearance = {
   fontScale: GRADE_CARD_FONT_SCALE.default,
   logoSize: GRADE_CARD_LOGO_SIZE.default,
   headerAlignment: "split",
+  direction: "form",
+  tableOrientation: "form",
 };
 
 export const EMPTY_GRADE_CARD_LABELS: GradeCardLabels = Object.fromEntries(
   GRADE_CARD_LABEL_KEYS.map((key) => [key, ""]),
 ) as GradeCardLabels;
+
+/**
+ * Every fixed (non-data) text printed on a grade card, as shown in the Labels
+ * tab. "cardTitle" is stored in the header; the rest in `labels`. Course
+ * names, assessment names and student data are never labels.
+ */
+export const GRADE_CARD_LABEL_FIELDS: Array<{
+  title: string;
+  fields: Array<{ key: GradeCardLabelKey | "cardTitle"; name: string }>;
+}> = [
+  { title: "Card", fields: [{ key: "cardTitle", name: "Grade card title" }] },
+  {
+    title: "Student information",
+    fields: [
+      { key: "studentName", name: "Student name" },
+      { key: "studentNumber", name: "Student number" },
+      { key: "classSection", name: "Class & section" },
+      { key: "academicYear", name: "Academic year" },
+      { key: "exportDate", name: "Issue date" },
+    ],
+  },
+  {
+    title: "Grade table and summary",
+    fields: [
+      { key: "courses", name: "Course" },
+      { key: "gradeType", name: "Assessment (courses-as-columns heading)" },
+      { key: "maxGrade", name: "Max mark" },
+      { key: "totalGrades", name: "Marks sum" },
+      { key: "average", name: "Average" },
+      { key: "result", name: "Result" },
+      { key: "ranking", name: "Ranking" },
+      { key: "appreciation", name: "Appreciation" },
+    ],
+  },
+  {
+    title: "Result values (display only — pass/fail is still calculated)",
+    fields: [
+      { key: "passed", name: "Passed" },
+      { key: "failed", name: "Failed" },
+      { key: "incomplete", name: "Incomplete" },
+    ],
+  },
+  {
+    title: "Footer",
+    fields: [
+      { key: "absenceDays", name: "Absence days" },
+      { key: "notice", name: "Notice" },
+      { key: "parentSignature", name: "Parent signature" },
+      { key: "schoolSignature", name: "School signature" },
+    ],
+  },
+];
 
 /** Suggested Arabic wording, applied only when the admin chooses it. */
 export const SUGGESTED_ARABIC_LABELS: GradeCardLabels & { cardTitle: string } = {
@@ -204,6 +264,7 @@ export const SUGGESTED_ARABIC_LABELS: GradeCardLabels & { cardTitle: string } = 
   academicYear: "السنة الدراسية",
   exportDate: "التاريخ",
   courses: "المواد",
+  gradeType: "نوع العلامة",
   maxGrade: "العلامة القصوى",
   totalGrades: "المجموع",
   average: "المعدل",
@@ -353,6 +414,32 @@ export function cardStyleVariables(
   vars["--gc-font-scale"] = String(scale / 100);
   vars["--gc-logo-size"] = `${logo}px`;
   return vars as CSSProperties;
+}
+
+/**
+ * Direction and table format a real card is drawn with: the year's saved
+ * override when set, otherwise the class Grade Form (unchanged behaviour).
+ * The live preview and every card output call this same function.
+ */
+export function resolveCardLayout(
+  settings: GradeCardPresentation | null | undefined,
+  gradeForm: { direction?: string | null; tableFormat?: string | null } | null | undefined,
+): { direction: "rtl" | "ltr"; tableFormat: "grade_on_top" | "course_on_top" } {
+  const appearance = settings?.appearance;
+  const formDirection = gradeForm?.direction === "rtl" ? "rtl" : "ltr";
+  const formTable =
+    gradeForm?.tableFormat === "course_on_top" ? "course_on_top" : "grade_on_top";
+  return {
+    direction:
+      appearance?.direction === "rtl" || appearance?.direction === "ltr"
+        ? appearance.direction
+        : formDirection,
+    tableFormat:
+      appearance?.tableOrientation === "grade_on_top" ||
+      appearance?.tableOrientation === "course_on_top"
+        ? appearance.tableOrientation
+        : formTable,
+  };
 }
 
 export function visibilityOf(

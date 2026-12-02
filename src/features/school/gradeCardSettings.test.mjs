@@ -203,3 +203,62 @@ test("preview card is fictional and shows 152/200 = 15.20 passed with parent aft
   assert.equal(hidden.gradeTypes[0].rank, undefined);
   assert.equal(hidden.absenceDays, undefined);
 });
+
+test("every fixed card label has exactly one input in the Labels tab", async () => {
+  const { GRADE_CARD_LABEL_FIELDS, GRADE_CARD_LABEL_KEYS } = await import("./gradeCardSettings.ts");
+  const keys = GRADE_CARD_LABEL_FIELDS.flatMap((group) => group.fields.map((field) => field.key));
+  assert.equal(new Set(keys).size, keys.length, "no duplicate inputs");
+  assert.deepEqual([...keys].sort(), [...GRADE_CARD_LABEL_KEYS, "cardTitle"].sort());
+  const names = GRADE_CARD_LABEL_FIELDS.flatMap((group) => group.fields.map((field) => field.name));
+  for (const name of [
+    "Grade card title", "Student name", "Student number", "Class & section", "Academic year",
+    "Issue date", "Course", "Max mark", "Marks sum", "Average", "Result", "Passed", "Failed",
+    "Incomplete", "Ranking", "Appreciation", "Absence days", "Notice", "Parent signature",
+    "School signature", "Assessment (courses-as-columns heading)",
+  ]) {
+    assert.ok(names.includes(name), name);
+  }
+});
+
+test("saved direction and orientation override the Grade Form; default keeps it", async () => {
+  const { resolveCardLayout } = await import("./gradeCardSettings.ts");
+  const form = { direction: "rtl", tableFormat: "course_on_top" };
+  assert.deepEqual(resolveCardLayout(presentation(), form), {
+    direction: "rtl",
+    tableFormat: "course_on_top",
+  });
+  assert.deepEqual(resolveCardLayout(undefined, { direction: "ltr", tableFormat: "grade_on_top" }), {
+    direction: "ltr",
+    tableFormat: "grade_on_top",
+  });
+  const saved = presentation({
+    appearance: { ...DEFAULT_GRADE_CARD_APPEARANCE, direction: "ltr", tableOrientation: "grade_on_top" },
+  });
+  assert.deepEqual(resolveCardLayout(saved, form), { direction: "ltr", tableFormat: "grade_on_top" });
+  // Labels are independent of direction.
+  const labelled = presentation({
+    labels: { ...EMPTY_GRADE_CARD_LABELS, studentName: "اسم الطالب" },
+    appearance: { ...DEFAULT_GRADE_CARD_APPEARANCE, direction: "ltr" },
+  });
+  assert.equal(resolveCardLayout(labelled, form).direction, "ltr");
+  assert.equal(labelled.labels.studentName, "اسم الطالب");
+  // Unknown stored values fall back to the Grade Form.
+  const odd = presentation({
+    appearance: { ...DEFAULT_GRADE_CARD_APPEARANCE, direction: "up", tableOrientation: "diagonal" },
+  });
+  assert.deepEqual(resolveCardLayout(odd, form), { direction: "rtl", tableFormat: "course_on_top" });
+});
+
+test("signature boxes are shown by default; the preview follows the saved layout", () => {
+  assert.equal(DEFAULT_GRADE_CARD_VISIBILITY.parentSignature, true);
+  assert.equal(DEFAULT_GRADE_CARD_VISIBILITY.schoolSignature, true);
+  assert.equal(DEFAULT_GRADE_CARD_VISIBILITY.signatureBoxes, true);
+  assert.equal(defaultDraft(profile).appearance.direction, "form");
+  const card = buildPreviewGradeCard({
+    settings: presentation(),
+    direction: "ltr",
+    tableFormat: "course_on_top",
+    yearTitle: "2026-2027",
+  });
+  assert.deepEqual([card.gradeForm.direction, card.gradeForm.tableFormat], ["ltr", "course_on_top"]);
+});

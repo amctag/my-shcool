@@ -85,43 +85,23 @@
   margin-bottom: 0.75rem;
 }
 
-.grade-card-title {
-  margin: 0;
-  padding: 0.55rem 1rem;
-  text-align: center;
-  font-size: calc(1.05rem * var(--gc-font-scale, 1));
-  font-weight: 700;
-  color: var(--grade-card-text);
-  background: #ffffff;
-  border-bottom: var(--grade-card-border-line);
-}
-
 .grade-card-header {
   overflow: hidden;
 }
 
-/* Student details: label/value pairs, two per row. */
+/* Student details: one 4-column grid (label | value | label | value) so
+   labels line up across rows. Row 1: student | year; row 2: class &
+   section | issue date. Never collapses in print (see @media print). */
 .grade-card-meta {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
   margin: 0 0 -1px;
   margin-inline-end: -1px;
   background: var(--grade-card-info);
 }
 
 .grade-card-meta-item {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  border-bottom: var(--grade-card-border-line);
-  border-inline-end: var(--grade-card-border-line);
-}
-
-.grade-card-meta-item:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.grade-card-meta-item--value-only {
-  grid-template-columns: 1fr;
+  display: contents;
 }
 
 .grade-card-meta-label,
@@ -131,16 +111,31 @@
   font-weight: 700;
   color: var(--grade-card-text);
   text-align: start;
+  border-bottom: var(--grade-card-border-line);
+  border-inline-end: var(--grade-card-border-line);
 }
 
 .grade-card-meta-label {
   font-size: calc(0.78rem * var(--gc-font-scale, 1));
   white-space: nowrap;
-  border-inline-end: var(--grade-card-border-line);
 }
 
 .grade-card-meta-value {
+  min-width: 0;
   font-size: calc(0.82rem * var(--gc-font-scale, 1));
+  overflow-wrap: anywhere;
+}
+
+.grade-card-meta-value--span2 {
+  grid-column: span 2;
+}
+
+.grade-card-meta-value--span3 {
+  grid-column: span 3;
+}
+
+.grade-card-meta-value--span4 {
+  grid-column: span 4;
 }
 
 .grade-card-table-wrap {
@@ -408,9 +403,19 @@
   color: #4b5563;
 }
 
-@media (max-width: 900px) {
+/* Narrow screens only: one pair per row. Limited to `screen` so printed
+   A4 cards (about 720px wide) never switch to this layout. */
+@media screen and (max-width: 640px) {
   .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta {
-    grid-template-columns: 1fr;
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta-value--span3 {
+    grid-column: span 1;
+  }
+
+  .grade-card-page:not(.grade-card-page--parent-app) .grade-card-meta-value--span4 {
+    grid-column: span 2;
   }
 }
 
@@ -430,7 +435,7 @@
 }
 
 .grade-card-page--parent-app .grade-card-meta {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
 }
 
 .grade-card-page--parent-app .grade-card-table-wrap {
@@ -593,9 +598,6 @@
     padding: 1.4mm 1.2mm;
   }
 
-  .grade-card-title {
-    font-size: calc(13pt * var(--gc-font-scale, 1));
-  }
 
   .grade-card-meta-label {
     font-size: calc(8.5pt * var(--gc-font-scale, 1));
@@ -616,4 +618,37 @@
 .grade-card-table thead th.max-mark-cell {
   background: var(--grade-card-head);
   color: var(--grade-card-head-text);
+}
+
+/* Printed cards always keep two pairs per row, whatever the viewport. */
+@media print {
+  .grade-card-meta,
+  .grade-card-page .grade-card-meta,
+  .grade-card-page--parent-app .grade-card-meta {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr) !important;
+  }
+
+  .grade-card-meta-value--span2 {
+    grid-column: span 2 !important;
+  }
+
+  .grade-card-meta-value--span3 {
+    grid-column: span 3 !important;
+  }
+
+  .grade-card-meta-value--span4 {
+    grid-column: span 4 !important;
+  }
+
+  .grade-card-meta-label,
+  .grade-card-meta-value {
+    padding: 1.4mm 2.5mm;
+  }
+
+  .grade-card-header,
+  .gc-school-header,
+  .gc-card-footer {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }

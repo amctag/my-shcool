@@ -22,6 +22,7 @@ import {
   draftToBody,
   draftToPresentation,
   isDraftDirty,
+  resolveCardLayout,
   safeImageUrl,
   validateDraft,
   type GradeCardSettingsDraft,
@@ -33,6 +34,7 @@ import {
   FooterTab,
   HeaderTab,
   LabelsTab,
+  LayoutTab,
   SETTINGS_TABS,
   VisibilityTab,
   type SettingsTab,
@@ -147,6 +149,11 @@ export function GradeCardSettingsPage() {
     () => (draft && yearId ? draftToPresentation(draft, yearId) : null),
     [draft, yearId],
   );
+  // Same resolution as real cards: saved override, else the (sample) form.
+  const previewLayout = resolveCardLayout(previewSettings, {
+    direction: previewDirection,
+    tableFormat: previewFormat,
+  });
   const previewCard = useMemo(
     () =>
       previewSettings
@@ -403,6 +410,8 @@ export function GradeCardSettingsPage() {
                 uploading={uploadState.isLoading}
                 onUploadLogo={(file) => void uploadLogo(file)}
               />
+            ) : tab === "layout" ? (
+              <LayoutTab draft={draft} update={update} />
             ) : tab === "labels" ? (
               <LabelsTab draft={draft} update={update} errors={errors} />
             ) : tab === "appearance" ? (
@@ -421,54 +430,86 @@ export function GradeCardSettingsPage() {
         </section>
 
         <section className="gc-settings-preview rounded-2xl border border-border bg-white p-4 2xl:sticky 2xl:top-4 2xl:self-start">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-3 space-y-2">
             <div>
               <h2 className="text-base font-semibold text-foreground">Live preview</h2>
               <p className="text-xs text-muted">
-                Fictional sample student — no real grades are used or changed.
+                Fictional sample student — no real grades are used or changed. Drawn
+                by the same component as real cards.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 text-xs">
-              {(
-                [
-                  ["rtl", "Arabic (RTL)"],
-                  ["ltr", "French / English (LTR)"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={previewDirection === value}
-                  onClick={() => setPreviewDirection(value)}
-                  className={`rounded-lg border px-2 py-1 ${
-                    previewDirection === value ? "border-primary bg-primary/5 font-semibold" : "border-border"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-              {(
-                [
-                  ["grade_on_top", "Courses as rows"],
-                  ["course_on_top", "Courses as columns"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={previewFormat === value}
-                  onClick={() => setPreviewFormat(value)}
-                  className={`rounded-lg border px-2 py-1 ${
-                    previewFormat === value ? "border-primary bg-primary/5 font-semibold" : "border-border"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <p className="text-xs text-foreground">
+              <span className="font-medium">Saved layout:</span>{" "}
+              {draft.appearance.direction === "form"
+                ? "direction from each Grade Form"
+                : draft.appearance.direction === "rtl"
+                  ? "Arabic (RTL)"
+                  : "French / English (LTR)"}
+              {" · "}
+              {draft.appearance.tableOrientation === "form"
+                ? "table from each Grade Form"
+                : draft.appearance.tableOrientation === "grade_on_top"
+                  ? "courses as rows"
+                  : "courses as columns"}
+            </p>
+            {draft.appearance.direction === "form" ||
+            draft.appearance.tableOrientation === "form" ? (
+              <div className="rounded-lg border border-dashed border-border p-2">
+                <p className="mb-1 text-xs text-muted">
+                  Preview only (not saved): sample Grade Form used where the
+                  layout follows the Grade Form.
+                </p>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {draft.appearance.direction === "form"
+                    ? (
+                        [
+                          ["rtl", "Form: Arabic (RTL)"],
+                          ["ltr", "Form: French / English (LTR)"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={previewDirection === value}
+                          onClick={() => setPreviewDirection(value)}
+                          className={`rounded-lg border px-2 py-1 ${
+                            previewDirection === value
+                              ? "border-primary bg-primary/5 font-semibold"
+                              : "border-border"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))
+                    : null}
+                  {draft.appearance.tableOrientation === "form"
+                    ? (
+                        [
+                          ["grade_on_top", "Form: courses as rows"],
+                          ["course_on_top", "Form: courses as columns"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={previewFormat === value}
+                          onClick={() => setPreviewFormat(value)}
+                          className={`rounded-lg border px-2 py-1 ${
+                            previewFormat === value
+                              ? "border-primary bg-primary/5 font-semibold"
+                              : "border-border"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))
+                    : null}
+                </div>
+              </div>
+            ) : null}
           </div>
           {/* Scroll from the card's start side (right for Arabic). */}
-          <div className="gc-settings-preview-frame" dir={previewDirection}>
+          <div className="gc-settings-preview-frame" dir={previewLayout.direction}>
             <div className="gc-settings-preview-card grade-card-page">
               {previewCard && previewSettings ? (
                 <GradeCardDocument

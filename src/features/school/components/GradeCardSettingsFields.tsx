@@ -6,6 +6,7 @@ import {
   GRADE_CARD_LABEL_MAX,
   GRADE_CARD_LOGO_SIZE,
   GRADE_CARD_TEXT_LIMITS,
+  GRADE_CARD_LABEL_FIELDS,
   SUGGESTED_ARABIC_LABELS,
   isHexColor,
   safeImageUrl,
@@ -16,10 +17,17 @@ import {
   type GradeCardVisibilityKey,
 } from "@/features/school/gradeCardSettings";
 
-export type SettingsTab = "header" | "labels" | "appearance" | "visibility" | "footer";
+export type SettingsTab =
+  | "header"
+  | "layout"
+  | "labels"
+  | "appearance"
+  | "visibility"
+  | "footer";
 
 export const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: "header", label: "School header" },
+  { id: "layout", label: "Layout" },
   { id: "labels", label: "Labels" },
   { id: "appearance", label: "Appearance" },
   { id: "visibility", label: "Visibility" },
@@ -268,16 +276,10 @@ export function HeaderTab({
           </p>
         )}
       </Section>
+      <p className="text-xs text-muted">
+        The grade card title is edited in the Labels tab.
+      </p>
       <div className="grid gap-4 xl:grid-cols-2">
-        <TextInput
-          label="Card title"
-          value={header.cardTitle}
-          max={limits.cardTitle}
-          error={errors.cardTitle}
-          placeholder={SUGGESTED_ARABIC_LABELS.cardTitle}
-          hint="Leave empty to use the standard title in the card language."
-          onChange={(value) => setHeader("cardTitle", value)}
-        />
         <TextInput
           label="Slogan"
           multiline
@@ -291,77 +293,54 @@ export function HeaderTab({
   );
 }
 
-const LABEL_GROUPS: Array<{ title: string; keys: Array<[GradeCardLabelKey, string]> }> = [
-  {
-    title: "Student information",
-    keys: [
-      ["studentName", "Student name"],
-      ["studentNumber", "Student number"],
-      ["classSection", "Class and section"],
-      ["academicYear", "Academic year"],
-      ["exportDate", "Export date"],
-    ],
-  },
-  {
-    title: "Table and summary",
-    keys: [
-      ["courses", "Courses"],
-      ["maxGrade", "Maximum grade"],
-      ["totalGrades", "Total grades"],
-      ["average", "Average"],
-      ["ranking", "Ranking"],
-      ["appreciation", "Appreciation"],
-      ["result", "Result"],
-    ],
-  },
-  {
-    title: "Result labels (display only — the result itself is calculated)",
-    keys: [
-      ["passed", "Passed"],
-      ["failed", "Failed"],
-      ["incomplete", "Incomplete"],
-    ],
-  },
-  {
-    title: "Footer",
-    keys: [
-      ["notice", "Notice"],
-      ["absenceDays", "Absence days"],
-      ["schoolSignature", "School signature"],
-      ["parentSignature", "Parent signature"],
-    ],
-  },
-];
-
 function LabelInputs({
   keys,
   draft,
   update,
   errors,
 }: {
-  keys: Array<[GradeCardLabelKey, string]>;
+  keys: Array<{ key: GradeCardLabelKey | "cardTitle"; name: string }>;
   draft: GradeCardSettingsDraft;
   update: Update;
   errors: Record<string, string>;
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {keys.map(([key, label]) => (
-        <TextInput
-          key={key}
-          label={label}
-          value={draft.labels[key]}
-          max={GRADE_CARD_LABEL_MAX}
-          error={errors[`labels.${key}`]}
-          placeholder={SUGGESTED_ARABIC_LABELS[key]}
-          onChange={(value) =>
-            update((current) => ({
-              ...current,
-              labels: { ...current.labels, [key]: value },
-            }))
-          }
-        />
-      ))}
+      {keys.map(({ key, name }) =>
+        key === "cardTitle" ? (
+          <TextInput
+            key={key}
+            label={name}
+            value={draft.header.cardTitle}
+            max={GRADE_CARD_TEXT_LIMITS.cardTitle}
+            error={errors.cardTitle}
+            placeholder={SUGGESTED_ARABIC_LABELS.cardTitle}
+            hint="Key: cardTitle"
+            onChange={(value) =>
+              update((current) => ({
+                ...current,
+                header: { ...current.header, cardTitle: value },
+              }))
+            }
+          />
+        ) : (
+          <TextInput
+            key={key}
+            label={name}
+            value={draft.labels[key]}
+            max={GRADE_CARD_LABEL_MAX}
+            error={errors[`labels.${key}`]}
+            placeholder={SUGGESTED_ARABIC_LABELS[key]}
+            hint={`Key: labels.${key}`}
+            onChange={(value) =>
+              update((current) => ({
+                ...current,
+                labels: { ...current.labels, [key]: value },
+              }))
+            }
+          />
+        ),
+      )}
     </div>
   );
 }
@@ -416,9 +395,13 @@ export function LabelsTab({
           </button>
         </div>
       </div>
-      {LABEL_GROUPS.slice(0, 3).map((group) => (
+      <p className="text-xs text-muted">
+        Every label stays editable here even when its item is hidden in the
+        Visibility or Footer tabs.
+      </p>
+      {GRADE_CARD_LABEL_FIELDS.map((group) => (
         <Section key={group.title} title={group.title}>
-          <LabelInputs keys={group.keys} draft={draft} update={update} errors={errors} />
+          <LabelInputs keys={group.fields} draft={draft} update={update} errors={errors} />
         </Section>
       ))}
     </div>
@@ -687,7 +670,6 @@ export function FooterTab({
       ...current,
       visibility: { ...current.visibility, [key]: checked },
     }));
-  const footerGroup = LABEL_GROUPS[3];
   return (
     <div className="space-y-4">
       <Section title="Shown on the card">
@@ -726,9 +708,9 @@ export function FooterTab({
           />
         </div>
       </Section>
-      <Section title="Labels">
-        <LabelInputs keys={footerGroup.keys} draft={draft} update={update} errors={errors} />
-      </Section>
+      <p className="text-xs text-muted">
+        Signature, notice and absence labels are edited in the Labels tab.
+      </p>
       <TextInput
         label="Footer text"
         multiline
@@ -738,6 +720,102 @@ export function FooterTab({
         hint="Printed at the bottom of every individual card."
         onChange={(value) => update((current) => ({ ...current, footerText: value }))}
       />
+    </div>
+  );
+}
+
+function ChoiceGroup<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; title: string; description?: string }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid gap-2 sm:grid-cols-3">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={`rounded-xl border px-3 py-2 text-start text-sm ${
+            value === option.value
+              ? "border-primary bg-primary/5 font-medium ring-2 ring-primary/30"
+              : "border-border hover:bg-zinc-50"
+          }`}
+        >
+          <span className="block">{option.title}</span>
+          {option.description ? (
+            <span className="mt-0.5 block text-xs font-normal text-muted">
+              {option.description}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Saved layout overrides for this school and year. "Use Grade Form
+ * settings" keeps each class's own Grade Form direction / table format;
+ * Grade Form records are never changed.
+ */
+export function LayoutTab({
+  draft,
+  update,
+}: {
+  draft: GradeCardSettingsDraft;
+  update: Update;
+}) {
+  const set = <K extends "direction" | "tableOrientation">(
+    key: K,
+    value: GradeCardSettingsDraft["appearance"][K],
+  ) =>
+    update((current) => ({
+      ...current,
+      appearance: { ...current.appearance, [key]: value },
+    }));
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        Saved with the other settings and applied to every individual grade card
+        of this year: admin cards, online and parent cards, bulk printing and
+        Print/PDF. The Class Grade Report keeps its one-student-per-row table.
+      </p>
+      <Section title="Direction">
+        <ChoiceGroup
+          label="Direction"
+          value={draft.appearance.direction}
+          onChange={(value) => set("direction", value)}
+          options={[
+            { value: "form", title: "Use Grade Form settings", description: "Default" },
+            { value: "rtl", title: "Arabic (RTL)" },
+            { value: "ltr", title: "French or English (LTR)", description: "French when the viewer’s browser is French" },
+          ]}
+        />
+      </Section>
+      <Section title="Table orientation">
+        <ChoiceGroup
+          label="Table orientation"
+          value={draft.appearance.tableOrientation}
+          onChange={(value) => set("tableOrientation", value)}
+          options={[
+            { value: "form", title: "Use Grade Form settings", description: "Default" },
+            { value: "grade_on_top", title: "Courses as rows" },
+            { value: "course_on_top", title: "Courses as columns" },
+          ]}
+        />
+      </Section>
+      <p className="text-xs text-muted">
+        Custom labels are not changed by switching direction.
+      </p>
     </div>
   );
 }

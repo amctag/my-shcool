@@ -11,7 +11,10 @@ import {
   type GradeCardLocale,
   type ReportColumn,
 } from "@/features/school/gradeCardPresentation";
-import { cardStyleVariables } from "@/features/school/gradeCardSettings";
+import {
+  cardStyleVariables,
+  resolveCardLayout,
+} from "@/features/school/gradeCardSettings";
 import { GradeCardSchoolHeader } from "./GradeCardBranding";
 import type {
   ClassGradeReportResponse,
@@ -36,8 +39,10 @@ export function useClassReportLocale(
   dir: "rtl" | "ltr";
 } {
   const preferred = usePreferredLanguage();
+  // Saved direction override of the year, else the Grade Form. The report
+  // keeps its own student-per-row table (no orientation override).
   const locale = resolveGradeCardLocale(
-    report?.gradeForm?.direction,
+    report ? resolveCardLayout(report.cardSettings, report.gradeForm).direction : undefined,
     preferred,
   );
   return {
