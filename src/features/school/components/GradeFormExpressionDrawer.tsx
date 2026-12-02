@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { FilterSelect } from "@/components/dashboard/FilterSelect";
+import { SearchableSelect } from "@/components/dashboard/SearchableSelect";
 import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
 import {
   useGetGradeFormExpressionTypesQuery,
   useGetGradeFormExpressionsQuery,
   useReplaceGradeFormExpressionsMutation,
 } from "@/features/school/api/gradeFormsApi";
+import { buildExpressionChoices } from "@/features/school/expressionOptions";
 import type { DashboardGradeFormDetailRow } from "@/features/school/types";
 
 const inputClass =
@@ -45,7 +46,8 @@ export function GradeFormExpressionDrawer({
 
   const [replaceExpressions, replaceState] =
     useReplaceGradeFormExpressionsMutation();
-  const { data: expressionTypesData } = useGetGradeFormExpressionTypesQuery({
+  const { data: expressionTypesData, isFetching: typesLoading } =
+    useGetGradeFormExpressionTypesQuery({
     gradeFormId: detail.gradeFormId,
     detailId: detail.id,
   });
@@ -57,12 +59,12 @@ export function GradeFormExpressionDrawer({
   const busy = replaceState.isLoading;
 
   const usedIds = new Set(draftItems.map((item) => item.sourceGradeTypeId));
-  const relatedOptions = (expressionTypesData?.items ?? [])
-    .filter((item) => !usedIds.has(item.id))
-    .map((item) => ({
-      value: item.id,
-      label: item.title,
-    }));
+  // Every grade type of the form (except this one), in form order. Types
+  // already in the draft or that would loop stay listed but disabled.
+  const choices = buildExpressionChoices(
+    expressionTypesData?.items ?? [],
+    usedIds,
+  );
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -120,8 +122,13 @@ export function GradeFormExpressionDrawer({
       setFormError("Enter a percentage between 0 and 100.");
       return;
     }
+    const choice = choices.find((item) => item.value === selectedGradeTypeId);
     if (usedIds.has(selectedGradeTypeId)) {
       setFormError("This grade type is already in the expression.");
+      return;
+    }
+    if (choice?.disabled) {
+      setFormError(`${choice.label}: ${choice.reason ?? "not available"}.`);
       return;
     }
     if (roundPercent(total + value) > 100) {
@@ -212,13 +219,13 @@ export function GradeFormExpressionDrawer({
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-              <FilterSelect
+              <SearchableSelect
                 label="Related grade type"
-                value={selectedGradeTypeId}
-                options={[
-                  { value: 0, label: "Select grade type" },
-                  ...relatedOptions,
-                ]}
+                placeholder={typesLoading ? "Loading grade types…" : "Select grade type"}
+                searchPlaceholder="Search grade types (Arabic, French, English)"
+                value={selectedGradeTypeId || null}
+                options={choices}
+                disabled={typesLoading && choices.length === 0}
                 onChange={setSelectedGradeTypeId}
               />
             </div>

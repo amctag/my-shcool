@@ -1471,11 +1471,19 @@ export type SaveGradeFormDetailBody = {
 export type DashboardGradeFormExpressionTypeOption = {
   id: number;
   title: string;
+  /** Already in the saved expression. */
   used: boolean;
+  position?: number;
+  /** Abstract type or one with its own expression. */
+  isCalculated?: boolean;
+  /** Already depends on the edited type: choosing it would loop. */
+  circular?: boolean;
 };
 
 export type DashboardGradeFormExpressionTypes = {
+  /** Every grade type of the form except the edited one, in form order. */
   items: DashboardGradeFormExpressionTypeOption[];
+  total?: number;
 };
 
 export type DashboardGradeFormExpressions = {
