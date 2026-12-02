@@ -317,10 +317,10 @@ export const GRADE_CARD_RESULT_LABELS: Record<
     incomplete: "غير مكتمل",
   },
   en: {
-    result: "Result",
-    passed: "Passed",
-    failed: "Failed",
-    incomplete: "Incomplete",
+    result: "النتيجة",
+    passed: "ناجح",
+    failed: "راسب",
+    incomplete: "غير مكتمل",
   },
   fr: {
     result: "Résultat",
