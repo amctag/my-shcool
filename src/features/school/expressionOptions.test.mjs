@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EXPRESSION_REASON, buildExpressionChoices } from "./expressionOptions.ts";
+import { EXPRESSION_HINT, EXPRESSION_REASON, buildExpressionChoices } from "./expressionOptions.ts";
 import { filterChoices, normalizeOptionText } from "../../lib/optionSearch.ts";
 
 function formTypes(count) {
@@ -38,7 +38,7 @@ test("added and circular types stay visible but disabled, with the reason", () =
       [1004, EXPRESSION_REASON.circular],
     ],
   );
-  assert.equal(choices[0].hint, "Calculated");
+  assert.equal(choices[0].hint, EXPRESSION_HINT.calculated);
   // Removing a type from the draft makes it selectable again.
   assert.equal(buildExpressionChoices(items, new Set()).find((c) => c.value === 1001).disabled, false);
 });
@@ -54,4 +54,23 @@ test("search works in Arabic, French and English, ignoring accents and diacritic
   assert.deepEqual(filterChoices(choices, "QUIZ 98").map((c) => c.label), ["Quiz 98"]);
   assert.equal(normalizeOptionText("  Évaluation   مُذاكَرة  "), "evaluation مذاكره");
   assert.equal(filterChoices(choices, "nothing like this").length, 0);
+});
+
+test("catalogue types outside the form are offered; calculated ones without a formula are not", () => {
+  const items = [
+    { id: 1, title: "Term 2", used: false, isCalculated: true, circular: false, inForm: true, visibleColumn: true, calculatedOutsideForm: false },
+    { id: 2, title: "Quiz (hidden row)", used: false, isCalculated: false, circular: false, inForm: true, visibleColumn: false, calculatedOutsideForm: false },
+    { id: 3, title: "Oral test", used: false, isCalculated: false, circular: false, inForm: false, visibleColumn: false, calculatedOutsideForm: false },
+    { id: 4, title: "Other form term", used: false, isCalculated: true, circular: false, inForm: false, visibleColumn: false, calculatedOutsideForm: true },
+  ];
+  const choices = buildExpressionChoices(items, new Set());
+  assert.deepEqual(
+    choices.map((c) => [c.value, c.hint ?? null, c.disabled, c.reason ?? null]),
+    [
+      [1, EXPRESSION_HINT.calculated, false, null],
+      [2, EXPRESSION_HINT.hiddenRow, false, null],
+      [3, EXPRESSION_HINT.notOnForm, false, null],
+      [4, EXPRESSION_HINT.calculated, true, EXPRESSION_REASON.noFormula],
+    ],
+  );
 });

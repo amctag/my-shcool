@@ -1478,10 +1478,16 @@ export type DashboardGradeFormExpressionTypeOption = {
   isCalculated?: boolean;
   /** Already depends on the edited type: choosing it would loop. */
   circular?: boolean;
+  /** Assigned to this grade form; catalogue types outside it are allowed. */
+  inForm?: boolean;
+  /** A visible column of this grade form. */
+  visibleColumn?: boolean;
+  /** Calculated type with no formula on this form: not selectable. */
+  calculatedOutsideForm?: boolean;
 };
 
 export type DashboardGradeFormExpressionTypes = {
-  /** Every grade type of the form except the edited one, in form order. */
+  /** School catalogue except the edited type; this form's rows first. */
   items: DashboardGradeFormExpressionTypeOption[];
   total?: number;
 };
