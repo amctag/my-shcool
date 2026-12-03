@@ -1166,7 +1166,7 @@ export type DashboardGradeCardResponse = {
     scaledAverage?: number | null;
     passed?: boolean | null;
     displayAverage?: string | null;
-    /** Section rank (1, 2, 2, 4); present only when the settings show ranking. */
+    /** Dense section rank (1, 1, 2, 3); present only when the settings show ranking. */
     rank?: number | null;
     rankedCount?: number;
   }>;

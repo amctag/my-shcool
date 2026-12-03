@@ -69,10 +69,10 @@ function report() {
     coefficientsTotal: 200,
     students: [
       student(1, "أمل خليل"),
-      student(2, "باسل منصور", { marksSum: 90, scaledAverage: 9, displayAverage: "9.00", result: "failed", rank: 3 }),
+      student(2, "باسل منصور", { marksSum: 90, scaledAverage: 9, displayAverage: "9.00", result: "failed", rank: 2 }),
       student(3, "كارلا حداد", { marksSum: null, scaledAverage: null, displayAverage: null, result: "incomplete", rank: null, cells: cells({ 13: null, 1: null }) }),
       student(4, "إياد سليم", { rank: 1 }),
-      student(5, "دينا عمر", { marksSum: 0, scaledAverage: 0, displayAverage: "0.00", result: "failed", rank: 4, cells: cells({ 3: 0 }) }),
+      student(5, "دينا عمر", { marksSum: 0, scaledAverage: 0, displayAverage: "0.00", result: "failed", rank: 3, cells: cells({ 3: 0 }) }),
     ],
     summary: { totalStudents: 5, passed: 2, failed: 2, incomplete: 1, passRate: 50 },
   };
@@ -114,12 +114,34 @@ test("searches names forgivingly and filters by result", () => {
 test("sorts by rank, average and total with missing values last", () => {
   const students = report().students;
   const rank = filterAndSortStudents(students, { search: "", result: "all", sort: "rank" });
-  assert.deepEqual(rank.map((s) => s.rank), [1, 1, 3, 4, null]);
+  assert.deepEqual(rank.map((s) => s.rank), [1, 1, 2, 3, null]);
   const average = filterAndSortStudents(students, { search: "", result: "all", sort: "average" });
   assert.deepEqual(average.map((s) => s.scaledAverage), [15.2, 15.2, 9, 0, null]);
   const total = filterAndSortStudents(students, { search: "", result: "all", sort: "total" });
   assert.equal(total.at(-1).marksSum, null);
   assert.equal(total.at(-2).marksSum, 0); // saved zero is a value, not missing
+});
+
+test("search, result filter and sort never change a student's rank", () => {
+  const students = report().students;
+  const rankOf = new Map(students.map((s) => [s.registrationId, s.rank]));
+  const views = [
+    { search: "", result: "failed", sort: "name" },
+    { search: "امل", result: "all", sort: "rank" },
+    { search: "105", result: "all", sort: "average" },
+    { search: "", result: "passed", sort: "total" },
+    { search: "", result: "incomplete", sort: "rank" },
+  ];
+  for (const view of views) {
+    const shown = filterAndSortStudents(students, view);
+    assert.ok(shown.length < students.length, `${JSON.stringify(view)} should narrow the list`);
+    for (const student of shown) {
+      assert.equal(student.rank, rankOf.get(student.registrationId));
+    }
+  }
+  // A failed student filtered on their own keeps their class-wide rank.
+  const [failedLast] = filterAndSortStudents(students, { search: "105", result: "all", sort: "name" });
+  assert.equal(failedLast.rank, 3);
 });
 
 test("builds an Excel sheet with numeric grades, hierarchy headers, results and ranks", () => {

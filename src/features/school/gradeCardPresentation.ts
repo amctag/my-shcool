@@ -559,7 +559,7 @@ export const CLASS_REPORT_LABELS: Record<
     noPeriods: "This grade form has no visible assessments yet.",
     loading: "Loading class report",
     incompleteNote: "Incomplete: a parent total is withheld because component grades are missing or not fully allocated.",
-    rankNote: "Rank by average among complete results; equal averages share a rank (1, 2, 2, 4). Incomplete results are not ranked.",
+    rankNote: "Rank by average among complete results; equal averages share a rank and the next average takes the next rank (1, 1, 2, 3). Incomplete results are not ranked.",
     continued: "continued",
   },
   ar: {
@@ -596,7 +596,7 @@ export const CLASS_REPORT_LABELS: Record<
     noPeriods: "لا توجد تقييمات ظاهرة في نموذج العلامات بعد.",
     loading: "جارٍ تحميل كشف الصف",
     incompleteNote: "غير مكتمل: لم تُحتسب علامة المادة الرئيسية لأن علامات بعض المواد الفرعية ناقصة أو أن المعامل غير موزع بالكامل.",
-    rankNote: "الترتيب حسب المعدل للنتائج المكتملة فقط؛ المعدلات المتساوية تتشارك الترتيب (1، 2، 2، 4). النتائج غير المكتملة لا تُرتَّب.",
+    rankNote: "الترتيب حسب المعدل للنتائج المكتملة فقط؛ المعدلات المتساوية تتشارك الترتيب ويأخذ المعدل التالي الترتيب الذي يليه مباشرة (1، 1، 2، 3). النتائج غير المكتملة لا تُرتَّب.",
     continued: "تابع",
   },
   fr: {
@@ -633,7 +633,7 @@ export const CLASS_REPORT_LABELS: Record<
     noPeriods: "Ce modèle de bulletin n’a pas encore d’évaluations visibles.",
     loading: "Chargement du relevé de la classe",
     incompleteNote: "Incomplet : le total d’une matière principale n’est pas affiché car des notes de sous-matières manquent ou le coefficient n’est pas entièrement réparti.",
-    rankNote: "Rang selon la moyenne parmi les résultats complets ; les moyennes égales partagent le même rang (1, 2, 2, 4). Les résultats incomplets ne sont pas classés.",
+    rankNote: "Rang selon la moyenne parmi les résultats complets ; les moyennes égales partagent le même rang et la moyenne suivante prend le rang suivant (1, 1, 2, 3). Les résultats incomplets ne sont pas classés.",
     continued: "suite",
   },
 };
