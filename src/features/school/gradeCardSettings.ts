@@ -621,6 +621,10 @@ export function buildPreviewGradeCard(options: {
   });
   const T1 = 1;
   const T2 = 2;
+  // Fictional labels from the reviewed 20-point example, whose levels start
+  // at 0/10/11/14/16/18. A 15.20 average is "جيد", a 9.90 average is "ضعيف".
+  const termOneAppreciation = arabic ? "جيد" : "Good";
+  const termTwoAppreciation = arabic ? "ضعيف" : "Weak";
   // Term 1: Reading 26 + Grammar 30 → Language 56/60; French 32/40;
   // Math 38/50; Science 26/50 → 152/200 = 15.20 / 20.
   const cells = {
@@ -681,6 +685,7 @@ export function buildPreviewGradeCard(options: {
         scaledAverage: 15.2,
         passed: true,
         displayAverage: "15.20",
+        appreciation: termOneAppreciation,
         ...(ranking ? { rank: 3, rankedCount: 24 } : {}),
       },
       {
@@ -693,6 +698,7 @@ export function buildPreviewGradeCard(options: {
         scaledAverage: 9.9,
         passed: false,
         displayAverage: "9.90",
+        appreciation: termTwoAppreciation,
         ...(ranking ? { rank: 18, rankedCount: 24 } : {}),
       },
     ],

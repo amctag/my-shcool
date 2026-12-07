@@ -101,16 +101,17 @@ type SummaryLine = { key: SummaryKey; label: string };
 function summaryLines(
   labels: GradeCardLabels,
   visibility: GradeCardVisibility,
-  letterFormat: boolean,
   hasRanks: boolean,
+  hasAppreciation: boolean,
 ): SummaryLine[] {
   const lines: SummaryLine[] = [];
   if (visibility.totalGrades) lines.push({ key: "marksSum", label: labels.marksSum });
   if (visibility.average) lines.push({ key: "average", label: labels.scaledAverage });
   if (visibility.result) lines.push({ key: "result", label: labels.result });
   if (visibility.ranking && hasRanks) lines.push({ key: "rank", label: labels.ranking });
-  // Appreciation exists only for letter-grade forms (the letter average).
-  if (visibility.appreciation && letterFormat) {
+  // The backend decides whether a complete result has an appreciation: a
+  // custom Grade Form configuration or the letter average of a letter form.
+  if (visibility.appreciation && hasAppreciation) {
     lines.push({ key: "appreciation", label: labels.appreciation });
   }
   return lines;
@@ -135,7 +136,8 @@ function SummaryValue({
     case "rank":
       return <>{type.rank ?? ""}</>;
     case "appreciation":
-      return <>{type.result === "incomplete" ? "" : (type.displayAverage ?? "")}</>;
+      // Calculated by the backend; never derived from the displayed average.
+      return <>{type.result === "incomplete" ? "" : (type.appreciation ?? "")}</>;
   }
 }
 
@@ -653,8 +655,8 @@ export function GradeCardDocument({
   const summary = summaryLines(
     labels,
     visibility,
-    Number(gradeForm?.gradeFormatId ?? 1) === 2,
     gradeTypes.some((type) => type.rank !== undefined),
+    gradeTypes.some((type) => type.appreciation != null),
   );
   const meta = metaItems(labels, visibility, student, issueDate);
 

@@ -8,13 +8,16 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Award,
 } from "lucide-react";
 import { TableLoadingRow } from "@/components/dashboard/TableLoading";
 import { TablePagination } from "@/components/dashboard/TablePagination";
 import { TableSearchBar } from "@/components/dashboard/TableSearchBar";
 import { ConfirmDeleteDialog } from "@/components/dashboard/ConfirmDeleteDialog";
 import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
+import { appreciationBadgeState } from "@/features/school/appreciation";
 import { GradeFormClassesDrawer } from "@/features/school/components/GradeFormClassesDrawer";
+import { GradeFormAppreciationDrawer } from "@/features/school/components/GradeFormAppreciationDrawer";
 import {
   useDeleteGradeFormMutation,
   useGetGradeFormsQuery,
@@ -100,6 +103,7 @@ export function GradeFormsTable() {
   const [sortBy, setSortBy] = useState<GradeFormsSortBy>("id");
   const [sortOrder, setSortOrder] = useState<GradeFormsSortOrder>("desc");
   const [drawerForm, setDrawerForm] = useState<DashboardGradeForm | null>(null);
+  const [appreciationForm, setAppreciationForm] = useState<DashboardGradeForm | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
     id: number;
     title: string;
@@ -193,6 +197,9 @@ export function GradeFormsTable() {
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
                   Details
                 </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                  Appreciation
+                </th>
                 <SortHeader
                   label="Year"
                   column="year"
@@ -214,11 +221,11 @@ export function GradeFormsTable() {
             </thead>
             <tbody>
               {isLoading || !yearId ? (
-                <TableLoadingRow colSpan={7} label="Loading grade forms" />
+                <TableLoadingRow colSpan={8} label="Loading grade forms" />
               ) : error ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-10 text-center text-sm text-red-600"
                     role="alert"
                   >
@@ -228,14 +235,32 @@ export function GradeFormsTable() {
               ) : items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-10 text-center text-sm text-muted"
                   >
                     No grade forms found. Click Add to create one.
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                items.map((item) => {
+                  const appreciationState = appreciationBadgeState(item.appreciation);
+                  const appreciationLabel =
+                    appreciationState === "configured"
+                      ? `${item.appreciation?.levelCount ?? 0} levels`
+                      : appreciationState === "disabled"
+                        ? "Disabled"
+                        : appreciationState === "review"
+                          ? "Review needed"
+                          : "Configure";
+                  const appreciationTitle =
+                    appreciationState === "review"
+                      ? "Saved levels no longer fit the average scale. Review them."
+                      : appreciationState === "configured"
+                        ? "Edit Grade Form appreciation"
+                        : appreciationState === "disabled"
+                          ? "Appreciation is configured but disabled; open to enable or edit."
+                          : "Configure Grade Form appreciation";
+                  return (
                   <tr
                     key={item.id}
                     className={`border-b border-stone-100 last:border-b-0 odd:bg-white even:bg-primary-soft/50 ${isFetching ? "opacity-70" : ""}`}
@@ -271,6 +296,22 @@ export function GradeFormsTable() {
                         {item.detailCount === 1 ? "detail" : "details"}
                       </Link>
                     </td>
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        onClick={() => setAppreciationForm(item)}
+                        title={appreciationTitle}
+                        aria-label={`${appreciationTitle}: ${item.title}`}
+                        className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium hover:bg-primary-soft hover:text-primary ${
+                          appreciationState === "review"
+                            ? "border-amber-300 text-amber-800"
+                            : "border-border"
+                        }`}
+                      >
+                        <Award aria-hidden className="h-4 w-4" />
+                        {appreciationLabel}
+                      </button>
+                    </td>
                     <td className="whitespace-nowrap px-5 py-4 text-foreground">
                       {item.yearTitle}
                     </td>
@@ -303,7 +344,8 @@ export function GradeFormsTable() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -325,6 +367,13 @@ export function GradeFormsTable() {
         <GradeFormClassesDrawer
           form={drawerForm}
           onClose={() => setDrawerForm(null)}
+        />
+      ) : null}
+
+      {appreciationForm ? (
+        <GradeFormAppreciationDrawer
+          form={appreciationForm}
+          onClose={() => setAppreciationForm(null)}
         />
       ) : null}
 

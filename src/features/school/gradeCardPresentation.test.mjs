@@ -106,6 +106,7 @@ test("passes backend grade-type totals and averages through unchanged", () => {
       marksSum: 152,
       max: 200,
       displayAverage: "15.20",
+      appreciation: null,
       result: "passed",
       rank: null,
     },

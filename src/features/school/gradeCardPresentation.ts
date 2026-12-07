@@ -42,6 +42,8 @@ export type GradeCardGradeTypeLike = {
   marksSum?: number | null;
   scaledAverage?: number | null;
   displayAverage?: string | null;
+  /** Backend-calculated appreciation; null for missing/incomplete results. */
+  appreciation?: string | null;
   rank?: number | null;
 };
 
@@ -197,6 +199,8 @@ export type GradeCardTypeView = {
   marksSum: number | null;
   max: number;
   displayAverage: string | null;
+  /** Backend-calculated appreciation, shown exactly as received. */
+  appreciation: string | null;
   result: GradeCardResult;
   /** Section rank from the backend; present only when ranking is shown. */
   rank: number | null;
@@ -218,6 +222,7 @@ export function buildGradeCardTypeViews(
     marksSum: type.marksSum == null ? null : Number(type.marksSum),
     max,
     displayAverage: type.displayAverage ?? null,
+    appreciation: type.appreciation ?? null,
     result: gradeTypeResult(type),
     rank: type.rank ?? null,
   }));
@@ -699,9 +704,10 @@ export type ClassReportSummaryColumn =
 
 /**
  * Summary columns of the class report. Until settings are saved for the
- * year the report keeps its original columns (rank always, appreciation for
- * letter-grade forms); saved settings decide which ones are shown. Hiding a
- * column never changes how the values are calculated.
+ * year the report keeps its original columns (rank always, appreciation only
+ * for letter-grade forms); saved settings decide which ones are shown, so a
+ * custom numeric appreciation appears only when its visibility is enabled.
+ * Hiding a column never changes how the values are calculated.
  */
 export function classReportSummaryColumns(
   report: ClassGradeReportResponse,
@@ -709,7 +715,14 @@ export function classReportSummaryColumns(
   const appreciation = hasAppreciation(report);
   const settings = report.cardSettings;
   if (!settings || settings.source !== "saved") {
-    return ["total", "average", "result", ...(appreciation ? (["appreciation"] as const) : []), "rank"];
+    const letterFormat = report.gradeForm?.gradeFormatId === 2;
+    return [
+      "total",
+      "average",
+      "result",
+      ...(appreciation && letterFormat ? (["appreciation"] as const) : []),
+      "rank",
+    ];
   }
   const visible = settings.visibility;
   const columns: ClassReportSummaryColumn[] = [];

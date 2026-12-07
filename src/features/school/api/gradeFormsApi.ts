@@ -15,6 +15,11 @@ import type {
   SaveGradeFormExpressionsBody,
   UpdateGradeFormBody,
   UpdateGradeFormClassesBody,
+  GradeFormAppreciationResponse,
+  SaveGradeFormAppreciationBody,
+  GradeFormAppreciationSourcesResponse,
+  CopyGradeFormAppreciationResponse,
+  CopyGradeFormAppreciationBody,
 } from "@/features/school/types";
 
 
@@ -49,6 +54,42 @@ export const gradeFormsApi = baseApi.injectEndpoints({
       query: (id) => `/dashboard/grade-forms/${id}`,
       providesTags: (_result, _error, id) => [
         { type: "DashboardGradeForms", id },
+      ],
+    }),
+    getGradeFormAppreciation: builder.query<GradeFormAppreciationResponse, number>({
+      query: (id) => `/dashboard/grade-forms/${id}/appreciation`,
+      providesTags: (_result, _error, id) => [{ type: "DashboardGradeForms", id: `APPRECIATION_${id}` }],
+    }),
+    saveGradeFormAppreciation: builder.mutation<GradeFormAppreciationResponse, { id: number; body: SaveGradeFormAppreciationBody }>({
+      query: ({ id, body }) => ({ url: `/dashboard/grade-forms/${id}/appreciation`, method: "PATCH", body }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "DashboardGradeForms", id: "LIST" },
+        { type: "DashboardGradeForms", id },
+        { type: "DashboardGradeForms", id: `APPRECIATION_${id}` },
+      ],
+    }),
+    getGradeFormAppreciationSources: builder.query<
+      GradeFormAppreciationSourcesResponse,
+      number
+    >({
+      query: (id) => `/dashboard/grade-forms/${id}/appreciation/sources`,
+      providesTags: (_result, _error, id) => [
+        { type: "DashboardGradeForms", id: `APPRECIATION_SOURCES_${id}` },
+      ],
+    }),
+    copyGradeFormAppreciation: builder.mutation<
+      CopyGradeFormAppreciationResponse,
+      { id: number; body: CopyGradeFormAppreciationBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/dashboard/grade-forms/${id}/appreciation/copy`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "DashboardGradeForms", id: "LIST" },
+        { type: "DashboardGradeForms", id },
+        { type: "DashboardGradeForms", id: `APPRECIATION_${id}` },
       ],
     }),
     getGradeFormByClass: builder.query<
@@ -289,6 +330,9 @@ export const gradeFormsApi = baseApi.injectEndpoints({
 export const {
   useGetGradeFormsQuery,
   useGetGradeFormQuery,
+  useGetGradeFormAppreciationQuery,
+  useGetGradeFormAppreciationSourcesQuery,
+  useCopyGradeFormAppreciationMutation,
   useGetGradeFormByClassQuery,
   useGetGradeFormClassesCoursesQuery,
   useGetGradeFormDetailsQuery,
@@ -296,6 +340,7 @@ export const {
   useGetGradeFormExpressionsQuery,
   useCreateGradeFormMutation,
   useUpdateGradeFormMutation,
+  useSaveGradeFormAppreciationMutation,
   useDeleteGradeFormMutation,
   useUpdateGradeFormClassesMutation,
   useCreateGradeFormDetailMutation,

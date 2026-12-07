@@ -1166,6 +1166,8 @@ export type DashboardGradeCardResponse = {
     scaledAverage?: number | null;
     passed?: boolean | null;
     displayAverage?: string | null;
+    /** Backend-calculated appreciation (custom Grade Form levels or letter average). */
+    appreciation?: string | null;
     /** Dense section rank (1, 1, 2, 3); present only when the settings show ranking. */
     rank?: number | null;
     rankedCount?: number;
@@ -1366,12 +1368,71 @@ export type DashboardGradeForm = {
   status: boolean;
   classNames: string[];
   detailCount: number;
+  /** List badge state; null/undefined when the form has no configuration. */
+  appreciation?: AppreciationSummary | null;
   createdAt: string;
   updatedAt: string;
 };
 
+export type AppreciationSummary = {
+  enabled: boolean;
+  levelCount: number;
+  valid: boolean;
+};
+
 export type DashboardGradeFormDetail = DashboardGradeForm & {
   classIds: number[];
+};
+
+export type AppreciationLevel = {
+  min: number;
+  label: string;
+};
+
+export type GradeFormAppreciation = {
+  version?: number;
+  enabled: boolean;
+  levels: AppreciationLevel[];
+};
+
+export type GradeFormAppreciationResponse = GradeFormAppreciation & {
+  gradeFormId: number;
+  averageScale: number;
+  valid: boolean;
+  hasConfig: boolean;
+  validationError: string | null;
+};
+
+export type SaveGradeFormAppreciationBody = {
+  enabled: boolean;
+  levels: AppreciationLevel[];
+};
+
+export type GradeFormAppreciationSource = {
+  id: number;
+  title: string;
+  yearId: number;
+  yearTitle: string;
+  averageScale: number;
+  hasConfig: boolean;
+  enabled: boolean;
+  levelCount: number;
+};
+
+export type GradeFormAppreciationSourcesResponse = {
+  items: GradeFormAppreciationSource[];
+};
+
+export type CopyGradeFormAppreciationResponse = GradeFormAppreciationResponse & {
+  applied: boolean;
+  scaleChanged: boolean;
+  source: GradeFormAppreciationSource;
+};
+
+export type CopyGradeFormAppreciationBody = {
+  sourceGradeFormId: number;
+  /** False (default) returns the values for review; true writes them immediately. */
+  commit?: boolean;
 };
 
 export type DashboardGradeFormsQuery = {

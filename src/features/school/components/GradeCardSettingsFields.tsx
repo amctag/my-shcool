@@ -612,7 +612,7 @@ const VISIBILITY_GROUPS: Array<{
       ["average", "Average"],
       ["result", "Result"],
       ["ranking", "Ranking", "Rank in the section by average; incomplete results are not ranked."],
-      ["appreciation", "Appreciation", "Shown for letter-grade forms (the letter average)."],
+      ["appreciation", "Appreciation", "Displays the Grade Form appreciation when a complete result exists; this setting controls visibility and heading only."],
     ],
   },
 ];
